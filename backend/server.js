@@ -5,6 +5,7 @@ const categoryRoutes = require("./routes/categoryRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const supabase = require("./config/supabase");
+const inchargeRoutes = require("./routes/inchargeRoutes");
 
 const app = express();
 
@@ -36,6 +37,7 @@ const PORT = process.env.PORT || 5000;
 app.use("/api/categories", categoryRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/api/incharges", inchargeRoutes);
 
 app.listen(PORT, () => {
   console.log(`Manna server running on port ${PORT}`);

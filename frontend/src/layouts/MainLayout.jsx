@@ -34,6 +34,11 @@ function MainLayout({ children }) {
               Users
             </Link>
           </li>
+          <li>
+            <Link to="/incharges" className="hover:text-blue-200">
+              Incharges
+            </Link>
+          </li>
         </ul>
       </div>
 

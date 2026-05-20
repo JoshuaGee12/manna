@@ -1,18 +1,30 @@
 const supabase = require("../config/supabase");
 
 const getTransactions = async (req, res) => {
-  const { type, month, year, search } = req.query;
+  const { type, month, year, search, page = 1, limit = 10 } = req.query;
+
+  const pageNumber = Number(page);
+  const pageLimit = Number(limit);
+
+  const from = (pageNumber - 1) * pageLimit;
+  const to = from + pageLimit - 1;
 
   let query = supabase
     .from("transactions")
-    .select(`
+    .select(
+      `
       *,
       categories (
         name,
         type
+      ),
+      incharges (
+        name,
+        contact_no
       )
-    `)
-    .order("transaction_date", { ascending: false });
+    `,
+      { count: "exact" }
+    );
 
   if (type && type !== "all") {
     query = query.eq("type", type);
@@ -22,24 +34,31 @@ const getTransactions = async (req, res) => {
     const startDate = `${year}-${month}-01`;
     const endDate = `${year}-${month}-31`;
 
-    query = query
-      .gte("transaction_date", startDate)
-      .lte("transaction_date", endDate);
+    query = query.gte("transaction_date", startDate).lte("transaction_date", endDate);
   }
-
+  
   if (search) {
     query = query.ilike("description", `%${search}%`);
   }
 
-  const { data, error } = await query;
+  const { data, error, count } = await query
+    .order("transaction_date", { ascending: false })
+    .range(from, to);
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
-  res.json(data);
+  res.json({
+    data,
+    pagination: {
+      page: pageNumber,
+      limit: pageLimit,
+      total: count,
+      totalPages: Math.ceil(count / pageLimit),
+    },
+  });
 };
-
 const createTransaction = async (req, res) => {
   const {
     type,
@@ -49,6 +68,7 @@ const createTransaction = async (req, res) => {
     transaction_date,
     payment_method,
     reference_no,
+    incharge_id,
   } = req.body;
 
   const { data, error } = await supabase
@@ -62,6 +82,7 @@ const createTransaction = async (req, res) => {
         transaction_date,
         payment_method,
         reference_no,
+        incharge_id,
       },
     ])
     .select();
@@ -72,6 +93,7 @@ const createTransaction = async (req, res) => {
 
   res.status(201).json(data[0]);
 };
+
 const updateTransaction = async (req, res) => {
   const { id } = req.params;
 
@@ -83,6 +105,7 @@ const updateTransaction = async (req, res) => {
     transaction_date,
     payment_method,
     reference_no,
+    incharge_id,
   } = req.body;
 
   const { data, error } = await supabase
@@ -95,6 +118,7 @@ const updateTransaction = async (req, res) => {
       transaction_date,
       payment_method,
       reference_no,
+      incharge_id,
     })
     .eq("id", id)
     .select();
@@ -109,10 +133,7 @@ const updateTransaction = async (req, res) => {
 const deleteTransaction = async (req, res) => {
   const { id } = req.params;
 
-  const { error } = await supabase
-    .from("transactions")
-    .delete()
-    .eq("id", id);
+  const { error } = await supabase.from("transactions").delete().eq("id", id);
 
   if (error) {
     return res.status(500).json({ message: error.message });

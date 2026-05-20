@@ -6,6 +6,7 @@ import Transactions from "./pages/Transactions";
 import Reports from "./pages/Reports";
 import MainLayout from "./layouts/MainLayout";
 import Categories from "./pages/Categories";
+import Incharges from "./pages/Incharges";
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/categories" element={<Categories />} />
+          <Route path="/incharges" element={<Incharges />} />
         </Routes>
       </MainLayout>
 
