@@ -112,7 +112,7 @@ function Reports() {
 
   const load = async (path, onData) => {
     try {
-      const res = await axios.get(`http://localhost:5000/api/${path}`);
+      const res = await axios.get(`/api/${path}`);
       onData(res.data);
     } catch (error) {
       console.error(error);

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
 
-const API = "http://localhost:5000/api/auth";
+const API = "/api/auth";
 
 export const GOOGLE_LOGIN_URL = `${API}/google`;
 

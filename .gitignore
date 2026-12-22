@@ -11,3 +11,5 @@ backend/dist
 
 # Contains real financial records
 /backups
+
+.vercel

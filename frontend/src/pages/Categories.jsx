@@ -22,7 +22,7 @@ function Categories() {
 
   const fetchCategories = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/categories");
+      const res = await axios.get("/api/categories");
       setCategories(res.data);
       setLoaded(true);
     } catch (error) {
@@ -46,7 +46,7 @@ function Categories() {
     e.preventDefault();
 
     try {
-      await axios.post("http://localhost:5000/api/categories", formData);
+      await axios.post("/api/categories", formData);
 
       toast.success("Category added successfully!");
 
@@ -67,7 +67,7 @@ function Categories() {
     setDeleting(null);
 
     try {
-      await axios.delete(`http://localhost:5000/api/categories/${id}`);
+      await axios.delete(`/api/categories/${id}`);
 
       toast.success("Category deleted successfully!");
 
