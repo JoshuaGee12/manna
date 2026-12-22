@@ -6,15 +6,24 @@ const transactionRoutes = require("./routes/transactionRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const supabase = require("./config/supabase");
 const inchargeRoutes = require("./routes/inchargeRoutes");
+const authRoutes = require("./routes/authRoutes");
+const requireAuth = require("./middleware/requireAuth");
+const { frontendUrls } = require("./config/urls");
 
 const app = express();
 
-app.use(cors());
+// Only the Manna frontend may call this API from a browser with a login.
+app.use(cors({ origin: frontendUrls, credentials: true }));
 app.use(express.json());
 
 app.get("/", (req, res) => {
   res.send("Manna API is running...");
 });
+
+app.use("/api/auth", authRoutes);
+
+// Everything below needs a login.
+app.use("/api", requireAuth);
 
 app.get("/api/test-supabase", async (req, res) => {
   const { data, error } = await supabase.from("transactions").select("*").limit(1);
