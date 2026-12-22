@@ -1,0 +1,45 @@
+export const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export const shortMonth = (month) => MONTHS[month - 1]?.slice(0, 3) ?? "";
+
+export const MONTH_OPTIONS = MONTHS.map((label, index) => ({
+  value: String(index + 1).padStart(2, "0"),
+  label,
+}));
+
+export const currentYear = () => String(new Date().getFullYear());
+
+export const currentMonth = () =>
+  String(new Date().getMonth() + 1).padStart(2, "0");
+
+const amountFormat = new Intl.NumberFormat("en-PH", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export const formatPeso = (value) => {
+  const amount = Number(value);
+  return `${amount < 0 ? "-" : ""}₱${amountFormat.format(Math.abs(amount))}`;
+};
+
+export const formatPesoCompact = (value) =>
+  Math.abs(value) >= 1000 ? `₱${value / 1000}K` : `₱${value}`;
+
+// "2026-12-05" -> "Dec 5, 2026", without a timezone shift.
+export const formatDate = (value) => {
+  const [year, month, day] = String(value).slice(0, 10).split("-");
+  return `${shortMonth(Number(month))} ${Number(day)}, ${year}`;
+};

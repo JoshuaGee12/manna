@@ -1,0 +1,41 @@
+const PATHS = {
+  dashboard: "M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z",
+  transactions: "M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4",
+  reports: "M4 20h16M7 16v-5M12 16V5M17 16V9",
+  categories: "M4 4h7l9 9-7 7-9-9zM8 8h.01",
+  incharges:
+    "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6M18 14.5a6.5 6.5 0 0 1 3.5 5.5",
+  plus: "M12 5v14M5 12h14",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",
+  close: "M6 6l12 12M18 6L6 18",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14M20 20l-4-4",
+  left: "M14 6l-6 6 6 6",
+  right: "M10 6l6 6-6 6",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  moon: "M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4",
+  wheat:
+    "M12 21V8M12 8c-2-1.5-2-4 0-6 2 2 2 4.5 0 6M12 14c-3 0-5-1.5-5-4.5 3 0 5 1.5 5 4.5M12 14c3 0 5-1.5 5-4.5-3 0-5 1.5-5 4.5M12 19c-3 0-5-1.5-5-4.5 3 0 5 1.5 5 4.5M12 19c3 0 5-1.5 5-4.5-3 0-5 1.5-5 4.5",
+};
+
+function Icon({ name, size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+export default Icon;
