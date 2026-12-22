@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
 import { toast } from "react-toastify";
 import Icon from "../components/Icon";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
@@ -14,6 +12,7 @@ import {
   formatDate,
   formatPeso,
 } from "../lib/format";
+import { downloadReportPdf } from "../lib/reportPdf";
 
 const TABS = [
   { id: "monthly", label: "Monthly" },
@@ -45,9 +44,12 @@ function SummaryStats({ report }) {
   );
 }
 
+// data-page-break marks where the PDF may start a new page. Titles are left
+// unmarked when they must stay with the row below them, and totals with the row
+// above.
 function ReportSection({ title, categories, total }) {
   return (
-    <section className="mb-8">
+    <section className="mb-8" data-page-break>
       <h3 className="font-bold text-lg mb-3">{title}</h3>
 
       {categories.length === 0 && (
@@ -56,17 +58,22 @@ function ReportSection({ title, categories, total }) {
         </p>
       )}
 
-      {categories.map((category) => (
-        <div key={category.category} className="mb-5">
+      {categories.map((category, categoryIndex) => (
+        <div
+          key={category.category}
+          className="mb-5"
+          data-page-break={categoryIndex > 0 || undefined}
+        >
           <div className="flex justify-between gap-4 font-semibold border-b border-line pb-1.5">
             <span>{category.category}</span>
             <span className="tabular-nums">{formatPeso(category.total)}</span>
           </div>
 
           <div className="sm:ml-6 mt-2 space-y-2 text-sm text-ink-soft">
-            {category.transactions.map((transaction) => (
+            {category.transactions.map((transaction, index) => (
               <div
                 key={transaction.id}
+                data-page-break={index > 0 || undefined}
                 className="grid grid-cols-2 sm:grid-cols-4 gap-x-2"
               >
                 <span>{formatDate(transaction.transaction_date)}</span>
@@ -132,84 +139,20 @@ function Reports() {
     }
   };
 
-  const downloadDetailedReportPdf = async () => {
-    const element = document.getElementById("detailed-incharge-report");
-
-    const clonedElement = element.cloneNode(true);
-
-    clonedElement.style.backgroundColor = "#ffffff";
-    clonedElement.style.color = "#000000";
-    clonedElement.style.border = "none";
-    clonedElement.style.padding = "32px";
-    clonedElement.style.width = "900px";
-
-    clonedElement.querySelectorAll("*").forEach((el) => {
-      el.style.color = "#000000";
-      el.style.backgroundColor = "#ffffff";
-      el.style.borderColor = "#000000";
-      el.style.boxShadow = "none";
-    });
-
-    const hiddenContainer = document.createElement("div");
-    hiddenContainer.style.position = "fixed";
-    hiddenContainer.style.left = "-9999px";
-    hiddenContainer.style.top = "0";
-    hiddenContainer.style.backgroundColor = "#ffffff";
-    hiddenContainer.appendChild(clonedElement);
-
-    document.body.appendChild(hiddenContainer);
+  const downloadPdf = async () => {
+    const { incharge, year: reportYear, month: reportMonth } =
+      detailedInchargeReport;
     setExporting(true);
 
     try {
-      const canvas = await html2canvas(clonedElement, {
-        scale: 2,
-        backgroundColor: "#ffffff",
-      });
-
-      const imgData = canvas.toDataURL("image/png");
-
-      const pdf = new jsPDF("portrait", "mm", "a4");
-
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-
-      const imgWidth = pageWidth;
-      const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-      let heightLeft = imgHeight;
-      let position = 0;
-
-      // "FAST" is lossless compression; without it the file is about 20 MB.
-      const drawImage = () =>
-        pdf.addImage(
-          imgData,
-          "PNG",
-          0,
-          position,
-          imgWidth,
-          imgHeight,
-          "report",
-          "FAST",
-        );
-
-      drawImage();
-      heightLeft -= pageHeight;
-
-      while (heightLeft > 0) {
-        position = heightLeft - imgHeight;
-        pdf.addPage();
-        drawImage();
-        heightLeft -= pageHeight;
-      }
-
-      const { incharge, year: reportYear, month: reportMonth } =
-        detailedInchargeReport;
-      pdf.save(`${incharge}-${reportYear}-${reportMonth}-report.pdf`);
+      await downloadReportPdf(
+        document.getElementById("detailed-incharge-report"),
+        `${incharge}-${reportYear}-${reportMonth}-report.pdf`,
+      );
     } catch (error) {
       console.error(error);
       toast.error("Failed to create the PDF!");
     } finally {
-      document.body.removeChild(hiddenContainer);
       setExporting(false);
     }
   };
@@ -355,7 +298,7 @@ function Reports() {
           <div className="flex justify-end mb-4">
             <button
               type="button"
-              onClick={downloadDetailedReportPdf}
+              onClick={downloadPdf}
               disabled={exporting}
               className="btn btn-secondary"
             >
