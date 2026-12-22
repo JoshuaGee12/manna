@@ -8,3 +8,6 @@ frontend/dist
 backend/dist
 
 .vscode
+
+# Contains real financial records
+/backups
