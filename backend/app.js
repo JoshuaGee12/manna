@@ -1,0 +1,59 @@
+const express = require("express");
+const cors = require("cors");
+require("dotenv").config();
+const categoryRoutes = require("./routes/categoryRoutes");
+const transactionRoutes = require("./routes/transactionRoutes");
+const reportRoutes = require("./routes/reportRoutes");
+const supabase = require("./config/supabase");
+const inchargeRoutes = require("./routes/inchargeRoutes");
+const authRoutes = require("./routes/authRoutes");
+const requireAuth = require("./middleware/requireAuth");
+const { frontendUrls } = require("./config/urls");
+
+const app = express();
+
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "same-origin",
+  });
+  next();
+});
+
+// Only the Manna frontend may call this API from a browser with a login.
+app.use(cors({ origin: frontendUrls, credentials: true }));
+app.use(express.json());
+
+app.get("/", (req, res) => {
+  res.send("Manna API is running...");
+});
+
+app.use("/api/auth", authRoutes);
+
+// Everything below needs a login.
+app.use("/api", requireAuth);
+
+app.get("/api/test-supabase", async (req, res) => {
+  const { data, error } = await supabase.from("transactions").select("*").limit(1);
+
+  if (error) {
+    return res.status(500).json({
+      message: "Supabase connection failed",
+      error: error.message,
+    });
+  }
+
+  res.json({
+    message: "Supabase connected successfully",
+    data,
+  });
+});
+
+app.use("/api/categories", categoryRoutes);
+app.use("/api/transactions", transactionRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/incharges", inchargeRoutes);
+
+module.exports = app;
