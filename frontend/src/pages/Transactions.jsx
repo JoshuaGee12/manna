@@ -232,7 +232,13 @@ function Transactions() {
 
   const applyFilters = (e) => {
     e.preventDefault();
-    fetchTransactions(1);
+    // A month needs a year, so an empty year means the current one.
+    const applied =
+      filters.month && !filters.year
+        ? { ...filters, year: currentYear() }
+        : filters;
+    setFilters(applied);
+    fetchTransactions(1, { activeFilters: applied });
   };
 
   const clearFilters = () => {
@@ -313,6 +319,9 @@ function Transactions() {
           type="number"
           name="year"
           aria-label="Year"
+          placeholder="All years"
+          min="1900"
+          max="2100"
           value={filters.year}
           onChange={handleFilterChange}
           className="input flex-1 min-w-24"
@@ -422,7 +431,8 @@ function Transactions() {
 
               {loaded && transactions.length === 0 && (
                 <EmptyRow colSpan={8}>
-                  No transactions found. Try different filters, or add one.
+                  No transactions found. Try different filters, or empty the year
+                  to see all years.
                 </EmptyRow>
               )}
             </tbody>

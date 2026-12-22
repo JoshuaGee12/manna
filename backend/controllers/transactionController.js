@@ -4,6 +4,10 @@ const { getLastDayOfMonth } = require("../utils/date");
 const getTransactions = async (req, res) => {
   const { type, month, year, search, page = 1, limit = 10 } = req.query;
 
+  if (year && !/^\d{4}$/.test(year)) {
+    return res.status(400).json({ message: "Enter a year like 2026." });
+  }
+
   const pageNumber = Number(page);
   const pageLimit = Number(limit);
 
@@ -31,9 +35,11 @@ const getTransactions = async (req, res) => {
     query = query.eq("type", type);
   }
 
-  if (month && year) {
-    const startDate = `${year}-${month}-01`;
-    const endDate = `${year}-${month}-${getLastDayOfMonth(year, month)}`;
+  if (year) {
+    const startDate = `${year}-${month || "01"}-01`;
+    const endDate = month
+      ? `${year}-${month}-${getLastDayOfMonth(year, month)}`
+      : `${year}-12-31`;
 
     query = query.gte("transaction_date", startDate).lte("transaction_date", endDate);
   }
