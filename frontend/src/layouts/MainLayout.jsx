@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import Brand from "../components/Brand";
 import Icon from "../components/Icon";
 
 const NAV = [
@@ -9,18 +10,7 @@ const NAV = [
   { to: "/incharges", label: "Incharges", icon: "incharges" },
 ];
 
-function Brand() {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="grid place-items-center size-9 rounded-[10px] bg-brand text-white">
-        <Icon name="wheat" size={22} />
-      </span>
-      <span className="text-lg font-semibold tracking-tight">Manna</span>
-    </div>
-  );
-}
-
-function MainLayout({ theme, onToggleTheme, children }) {
+function MainLayout({ theme, onToggleTheme, email, onSignOut, children }) {
   const themeLabel = theme === "dark" ? "Light mode" : "Dark mode";
   const themeIcon = theme === "dark" ? "sun" : "moon";
 
@@ -50,29 +40,55 @@ function MainLayout({ theme, onToggleTheme, children }) {
               </NavLink>
             ))}
           </nav>
+          <div className="mt-auto" />
           <button
             type="button"
             onClick={onToggleTheme}
-            className="mt-auto flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle hover:text-ink"
+            className="flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle hover:text-ink"
           >
             <Icon name={themeIcon} />
             {themeLabel}
           </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle hover:text-ink"
+          >
+            <Icon name="signout" />
+            Sign out
+          </button>
+          <p
+            className="mt-3 border-t border-line px-3 pt-3 text-[13px] text-ink-soft truncate"
+            title={email}
+          >
+            {email}
+          </p>
         </div>
       </aside>
 
       {/* Phone and tablet header */}
       <div className="lg:hidden flex items-center justify-between bg-surface border-b border-line px-4 py-3">
         <Brand />
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="icon-btn"
-          aria-label={themeLabel}
-          title={themeLabel}
-        >
-          <Icon name={themeIcon} size={20} />
-        </button>
+        <div className="flex gap-1">
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="icon-btn"
+            aria-label={themeLabel}
+            title={themeLabel}
+          >
+            <Icon name={themeIcon} size={20} />
+          </button>
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="icon-btn"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <Icon name="signout" size={20} />
+          </button>
+        </div>
       </div>
 
       <main className="flex-1 min-w-0 px-4 py-6 pb-24 sm:px-6 lg:px-10 lg:py-8">
