@@ -14,7 +14,7 @@ import {
 
 function Reports() {
   const [month, setMonth] = useState("05");
-  const [year, setYear] = useState("2026");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
 
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [yearlyReport, setYearlyReport] = useState(null);

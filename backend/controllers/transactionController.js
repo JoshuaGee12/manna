@@ -1,4 +1,5 @@
 const supabase = require("../config/supabase");
+const { getLastDayOfMonth } = require("../utils/date");
 
 const getTransactions = async (req, res) => {
   const { type, month, year, search, page = 1, limit = 10 } = req.query;
@@ -32,7 +33,7 @@ const getTransactions = async (req, res) => {
 
   if (month && year) {
     const startDate = `${year}-${month}-01`;
-    const endDate = `${year}-${month}-31`;
+    const endDate = `${year}-${month}-${getLastDayOfMonth(year, month)}`;
 
     query = query.gte("transaction_date", startDate).lte("transaction_date", endDate);
   }

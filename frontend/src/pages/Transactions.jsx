@@ -18,7 +18,7 @@ function Transactions() {
   const [filters, setFilters] = useState({
     type: "all",
     month: "",
-    year: "2026",
+    year: String(new Date().getFullYear()),
     search: "",
   });
 
@@ -124,6 +124,8 @@ function Transactions() {
     const payload = {
       ...formData,
       amount: Number(formData.amount),
+      // The database rejects an empty string here.
+      incharge_id: formData.incharge_id || null,
     };
 
     try {
@@ -199,7 +201,7 @@ function Transactions() {
     setFilters({
       type: "all",
       month: "",
-      year: "2026",
+      year: String(new Date().getFullYear()),
       search: "",
     });
   };
