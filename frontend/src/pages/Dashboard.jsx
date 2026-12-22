@@ -14,9 +14,9 @@ function Dashboard() {
   const fetchDashboard = async () => {
     try {
       const [summaryRes, chartRes, recentRes] = await Promise.all([
-        axios.get("http://localhost:5000/api/reports/dashboard"),
-        axios.get("http://localhost:5000/api/reports/dashboard-chart"),
-        axios.get("http://localhost:5000/api/transactions", {
+        axios.get("/api/reports/dashboard"),
+        axios.get("/api/reports/dashboard-chart"),
+        axios.get("/api/transactions", {
           params: { page: 1, limit: 5 },
         }),
       ]);

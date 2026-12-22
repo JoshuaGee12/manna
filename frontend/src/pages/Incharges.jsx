@@ -21,7 +21,7 @@ function Incharges() {
 
   const fetchIncharges = async () => {
     try {
-      const res = await axios.get("http://localhost:5000/api/incharges");
+      const res = await axios.get("/api/incharges");
       setIncharges(res.data);
       setLoaded(true);
     } catch (error) {
@@ -45,7 +45,7 @@ function Incharges() {
     e.preventDefault();
 
     try {
-      await axios.post("http://localhost:5000/api/incharges", formData);
+      await axios.post("/api/incharges", formData);
 
       toast.success("Incharge added successfully!");
 
@@ -66,7 +66,7 @@ function Incharges() {
     setDeleting(null);
 
     try {
-      await axios.delete(`http://localhost:5000/api/incharges/${id}`);
+      await axios.delete(`/api/incharges/${id}`);
 
       toast.success("Incharge deleted successfully!");
 

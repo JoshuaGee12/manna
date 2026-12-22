@@ -59,7 +59,7 @@ function Transactions() {
     { limit = pagination.limit || 10, activeFilters = filters } = {},
   ) => {
     try {
-      const res = await axios.get("http://localhost:5000/api/transactions", {
+      const res = await axios.get("/api/transactions", {
         params: {
           ...activeFilters,
           page,
@@ -94,12 +94,12 @@ function Transactions() {
   };
 
   const fetchCategories = async () => {
-    const res = await axios.get("http://localhost:5000/api/categories");
+    const res = await axios.get("/api/categories");
     setCategories(res.data);
   };
 
   const fetchIncharges = async () => {
-    const res = await axios.get("http://localhost:5000/api/incharges");
+    const res = await axios.get("/api/incharges");
     setIncharges(res.data);
   };
 
@@ -168,13 +168,13 @@ function Transactions() {
     try {
       if (editingId) {
         await axios.put(
-          `http://localhost:5000/api/transactions/${editingId}`,
+          `/api/transactions/${editingId}`,
           payload,
         );
 
         toast.success("Transaction updated successfully!");
       } else {
-        await axios.post("http://localhost:5000/api/transactions", payload);
+        await axios.post("/api/transactions", payload);
 
         toast.success("Transaction added successfully!");
       }
@@ -210,7 +210,7 @@ function Transactions() {
     setDeleting(null);
 
     try {
-      await axios.delete(`http://localhost:5000/api/transactions/${id}`);
+      await axios.delete(`/api/transactions/${id}`);
 
       toast.success("Transaction deleted successfully!");
 
