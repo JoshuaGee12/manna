@@ -7,11 +7,14 @@ import Reports from "./pages/Reports";
 import MainLayout from "./layouts/MainLayout";
 import Categories from "./pages/Categories";
 import Incharges from "./pages/Incharges";
+import { useTheme } from "./lib/useTheme";
 
 function App() {
+  const [theme, toggleTheme] = useTheme();
+
   return (
     <BrowserRouter>
-      <MainLayout>
+      <MainLayout theme={theme} onToggleTheme={toggleTheme}>
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
           <Route path="/dashboard" element={<Dashboard />} />
@@ -22,7 +25,7 @@ function App() {
         </Routes>
       </MainLayout>
 
-      <ToastContainer position="top-right" autoClose={3000} />
+      <ToastContainer position="top-right" autoClose={3000} theme={theme} />
     </BrowserRouter>
   );
 }

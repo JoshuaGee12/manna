@@ -1,9 +1,19 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Icon from "../components/Icon";
+import {
+  ConfirmDelete,
+  EmptyRow,
+  Field,
+  PageHeader,
+  TypeBadge,
+} from "../components/ui";
 
 function Categories() {
   const [categories, setCategories] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [deleting, setDeleting] = useState(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -11,8 +21,14 @@ function Categories() {
   });
 
   const fetchCategories = async () => {
-    const res = await axios.get("http://localhost:5000/api/categories");
-    setCategories(res.data);
+    try {
+      const res = await axios.get("http://localhost:5000/api/categories");
+      setCategories(res.data);
+      setLoaded(true);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load categories!");
+    }
   };
 
   useEffect(() => {
@@ -46,12 +62,9 @@ function Categories() {
     }
   };
 
-  const handleDelete = async (id) => {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this category?"
-    );
-
-    if (!confirmDelete) return;
+  const handleDelete = async () => {
+    const { id } = deleting;
+    setDeleting(null);
 
     try {
       await axios.delete(`http://localhost:5000/api/categories/${id}`);
@@ -67,76 +80,90 @@ function Categories() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold text-blue-700 mb-6">
-        Categories
-      </h1>
+      <PageHeader
+        title="Categories"
+        description="Group income and expenses so reports are easier to read"
+      />
 
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white rounded-xl shadow-md p-6 mb-8"
-      >
-        <h2 className="text-xl font-bold mb-4">Add Category</h2>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <input
-            type="text"
-            name="name"
-            placeholder="Category name"
-            value={formData.name}
-            onChange={handleChange}
-            required
-            className="border p-2 rounded"
-          />
-
-          <select
-            name="type"
-            value={formData.type}
-            onChange={handleChange}
-            className="border p-2 rounded"
-          >
-            <option value="income">Income</option>
-            <option value="expense">Expense</option>
-          </select>
-
-          <button
-            type="submit"
-            className="bg-blue-700 text-white px-4 py-2 rounded"
-          >
-            Add Category
+      <form onSubmit={handleSubmit} className="card p-5 mb-4">
+        <h2 className="font-semibold mb-4">Add category</h2>
+        <div className="flex flex-wrap items-end gap-4">
+          <Field label="Name" className="flex-[2] min-w-56">
+            <input
+              type="text"
+              name="name"
+              placeholder="e.g. Regular Giving"
+              value={formData.name}
+              onChange={handleChange}
+              required
+              className="input"
+            />
+          </Field>
+          <Field label="Type" className="flex-1 min-w-44">
+            <select
+              name="type"
+              value={formData.type}
+              onChange={handleChange}
+              className="input"
+            >
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </Field>
+          <button type="submit" className="btn btn-primary">
+            <Icon name="plus" />
+            Add category
           </button>
         </div>
       </form>
 
-      <div className="bg-white rounded-xl shadow-md p-6">
-        <h2 className="text-xl font-bold mb-4">Category List</h2>
-
-        <table className="w-full border">
+      <div className="card overflow-x-auto">
+        <table className="table">
           <thead>
-            <tr className="bg-gray-100">
-              <th className="border p-2 text-left">Name</th>
-              <th className="border p-2 text-left">Type</th>
-              <th className="border p-2 text-left">Action</th>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+              <th>
+                <span className="sr-only">Actions</span>
+              </th>
             </tr>
           </thead>
-
           <tbody>
             {categories.map((category) => (
               <tr key={category.id}>
-                <td className="border p-2">{category.name}</td>
-                <td className="border p-2 capitalize">{category.type}</td>
-                <td className="border p-2">
+                <td className="font-medium">{category.name}</td>
+                <td>
+                  <TypeBadge type={category.type} />
+                </td>
+                <td className="text-right">
                   <button
-                    onClick={() => handleDelete(category.id)}
-                    className="bg-red-600 text-white px-3 py-1 rounded"
+                    type="button"
+                    onClick={() => setDeleting(category)}
+                    className="icon-btn icon-btn-danger"
+                    aria-label={`Delete ${category.name}`}
+                    title="Delete"
                   >
-                    Delete
+                    <Icon name="trash" />
                   </button>
                 </td>
               </tr>
             ))}
+            {loaded && categories.length === 0 && (
+              <EmptyRow colSpan={3}>
+                No categories yet. Add the first one above.
+              </EmptyRow>
+            )}
           </tbody>
         </table>
       </div>
+
+      <ConfirmDelete
+        open={Boolean(deleting)}
+        title="Delete category?"
+        message={`"${deleting?.name}" will be permanently deleted.`}
+        onCancel={() => setDeleting(null)}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

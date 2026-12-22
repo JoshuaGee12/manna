@@ -1,48 +1,104 @@
-import { Link } from "react-router-dom";
+import { NavLink } from "react-router-dom";
+import Icon from "../components/Icon";
 
-function MainLayout({ children }) {
+const NAV = [
+  { to: "/dashboard", label: "Dashboard", icon: "dashboard" },
+  { to: "/transactions", label: "Transactions", icon: "transactions" },
+  { to: "/reports", label: "Reports", icon: "reports" },
+  { to: "/categories", label: "Categories", icon: "categories" },
+  { to: "/incharges", label: "Incharges", icon: "incharges" },
+];
+
+function Brand() {
   return (
-    <div className="flex min-h-screen bg-gray-100">
-      <div className="w-64 bg-blue-900 text-white p-6">
-        <h1 className="text-3xl font-bold mb-10">Manna</h1>
+    <div className="flex items-center gap-2.5">
+      <span className="grid place-items-center size-9 rounded-[10px] bg-brand text-white">
+        <Icon name="wheat" size={22} />
+      </span>
+      <span className="text-lg font-semibold tracking-tight">Manna</span>
+    </div>
+  );
+}
 
-        <ul className="space-y-4">
-          <li>
-            <Link to="/dashboard" className="hover:text-blue-200">
-              Dashboard
-            </Link>
-          </li>
+function MainLayout({ theme, onToggleTheme, children }) {
+  const themeLabel = theme === "dark" ? "Light mode" : "Dark mode";
+  const themeIcon = theme === "dark" ? "sun" : "moon";
 
-          <li>
-            <Link to="/transactions" className="hover:text-blue-200">
-              Transactions
-            </Link>
-          </li>
+  return (
+    <div className="min-h-screen lg:flex">
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:block w-60 shrink-0 bg-surface border-r border-line">
+        <div className="sticky top-0 h-screen flex flex-col px-4 py-6">
+          <div className="px-2 mb-8">
+            <Brand />
+          </div>
+          <nav aria-label="Main" className="space-y-1">
+            {NAV.map(({ to, label, icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium transition-colors ${
+                    isActive
+                      ? "bg-brand-soft text-brand-ink"
+                      : "text-ink-soft hover:bg-subtle hover:text-ink"
+                  }`
+                }
+              >
+                <Icon name={icon} />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            className="mt-auto flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium text-ink-soft transition-colors hover:bg-subtle hover:text-ink"
+          >
+            <Icon name={themeIcon} />
+            {themeLabel}
+          </button>
+        </div>
+      </aside>
 
-          <li className="text-blue-300">
-            <Link to="/reports" className="hover:text-blue-200">
-              Reports
-            </Link>
-          </li>
-          <li className="text-blue-300">
-            <Link to="/categories" className="hover:text-blue-200">
-              Categories
-            </Link>
-          </li>
-          <li className="text-blue-300">
-            <Link to="/users" className="hover:text-blue-200">
-              Users
-            </Link>
-          </li>
-          <li>
-            <Link to="/incharges" className="hover:text-blue-200">
-              Incharges
-            </Link>
-          </li>
-        </ul>
+      {/* Phone and tablet header */}
+      <div className="lg:hidden flex items-center justify-between bg-surface border-b border-line px-4 py-3">
+        <Brand />
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="icon-btn"
+          aria-label={themeLabel}
+          title={themeLabel}
+        >
+          <Icon name={themeIcon} size={20} />
+        </button>
       </div>
 
-      <div className="flex-1 p-6">{children}</div>
+      <main className="flex-1 min-w-0 px-4 py-6 pb-24 sm:px-6 lg:px-10 lg:py-8">
+        <div className="max-w-6xl mx-auto">{children}</div>
+      </main>
+
+      {/* Phone and tablet navigation */}
+      <nav
+        aria-label="Main"
+        className="lg:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 bg-surface border-t border-line"
+      >
+        {NAV.map(({ to, label, icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
+                isActive ? "text-brand-ink" : "text-ink-soft"
+              }`
+            }
+          >
+            <Icon name={icon} size={20} />
+            {label}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   );
 }

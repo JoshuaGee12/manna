@@ -1,4 +1,5 @@
 const supabase = require("../config/supabase");
+const { getLastDayOfMonth } = require("../utils/date");
 
 const getDashboardSummary = async (req, res) => {
   const { data, error } = await supabase
@@ -30,7 +31,7 @@ const getMonthlyReport = async (req, res) => {
   const { month, year } = req.query;
 
   const startDate = `${year}-${month}-01`;
-  const endDate = `${year}-${month}-31`;
+  const endDate = `${year}-${month}-${getLastDayOfMonth(year, month)}`;
 
   const { data, error } = await supabase
     .from("transactions")
@@ -117,7 +118,7 @@ const getYearlyReport = async (req, res) => {
   });
 };
 const getDashboardChart = async (req, res) => {
-  const year = "2026";
+  const year = new Date().getFullYear();
 
   const startDate = `${year}-01-01`;
   const endDate = `${year}-12-31`;
@@ -180,7 +181,7 @@ const getDetailedInchargeReport = async (req, res) => {
 
   if (month && month !== "all") {
     startDate = `${year}-${month}-01`;
-    endDate = `${year}-${month}-31`;
+    endDate = `${year}-${month}-${getLastDayOfMonth(year, month)}`;
   } else {
     startDate = `${year}-01-01`;
     endDate = `${year}-12-31`;

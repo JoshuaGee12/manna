@@ -2,19 +2,99 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import { toast } from "react-toastify";
+import Icon from "../components/Icon";
+import IncomeExpenseChart from "../components/IncomeExpenseChart";
+import { Field, PageHeader, Stat } from "../components/ui";
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
-} from "recharts";
+  MONTHS,
+  MONTH_OPTIONS,
+  currentMonth,
+  currentYear,
+  formatDate,
+  formatPeso,
+} from "../lib/format";
+
+const TABS = [
+  { id: "monthly", label: "Monthly" },
+  { id: "yearly", label: "Yearly" },
+  { id: "incharge", label: "By incharge" },
+];
+
+const periodLabel = ({ month, year }) =>
+  month === "all"
+    ? `January - December ${year}`
+    : `${MONTHS[Number(month) - 1]} ${year}`;
+
+function SummaryStats({ report }) {
+  return (
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <Stat
+        label="Income"
+        value={formatPeso(report.totalIncome)}
+        dot="bg-income"
+      />
+      <Stat
+        label="Expenses"
+        value={formatPeso(report.totalExpenses)}
+        dot="bg-expense"
+      />
+      <Stat label="Balance" value={formatPeso(report.balance)} />
+      <Stat label="Transactions" value={report.totalTransactions} />
+    </div>
+  );
+}
+
+function ReportSection({ title, categories, total }) {
+  return (
+    <section className="mb-8">
+      <h3 className="font-bold text-lg mb-3">{title}</h3>
+
+      {categories.length === 0 && (
+        <p className="text-ink-soft mb-4">
+          No {title.toLowerCase()} transactions.
+        </p>
+      )}
+
+      {categories.map((category) => (
+        <div key={category.category} className="mb-5">
+          <div className="flex justify-between gap-4 font-semibold border-b border-line pb-1.5">
+            <span>{category.category}</span>
+            <span className="tabular-nums">{formatPeso(category.total)}</span>
+          </div>
+
+          <div className="sm:ml-6 mt-2 space-y-2 text-sm text-ink-soft">
+            {category.transactions.map((transaction) => (
+              <div
+                key={transaction.id}
+                className="grid grid-cols-2 sm:grid-cols-4 gap-x-2"
+              >
+                <span>{formatDate(transaction.transaction_date)}</span>
+                <span>{transaction.description || "No description"}</span>
+                <span>{transaction.payment_method || "N/A"}</span>
+                <span className="text-right font-medium tabular-nums">
+                  {formatPeso(transaction.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="border-t border-line-strong pt-2 flex justify-between gap-4 font-bold">
+        <span>Total {title.toLowerCase()}</span>
+        <span className="tabular-nums">{formatPeso(total)}</span>
+      </div>
+    </section>
+  );
+}
 
 function Reports() {
-  const [month, setMonth] = useState("05");
-  const [year, setYear] = useState("2026");
+  const [tab, setTab] = useState("monthly");
+  const [inchargeMonth, setInchargeMonth] = useState("all");
+  const [exporting, setExporting] = useState(false);
+  const [month, setMonth] = useState(currentMonth);
+  const [year, setYear] = useState(currentYear);
 
   const [monthlyReport, setMonthlyReport] = useState(null);
   const [yearlyReport, setYearlyReport] = useState(null);
@@ -23,68 +103,35 @@ function Reports() {
   const [selectedInchargeId, setSelectedInchargeId] = useState("");
   const [detailedInchargeReport, setDetailedInchargeReport] = useState(null);
 
-  const monthNames = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-  ];
-
-  const shortMonthNames = [
-    "Jan",
-    "Feb",
-    "Mar",
-    "Apr",
-    "May",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Oct",
-    "Nov",
-    "Dec",
-  ];
-
-  const fetchIncharges = async () => {
-    const res = await axios.get("http://localhost:5000/api/incharges");
-    setIncharges(res.data);
+  const load = async (path, onData) => {
+    try {
+      const res = await axios.get(`http://localhost:5000/api/${path}`);
+      onData(res.data);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load the report data!");
+    }
   };
 
   useEffect(() => {
-    fetchIncharges();
+    load("incharges", setIncharges);
   }, []);
 
-  const fetchMonthlyReport = async () => {
-    const res = await axios.get(
-      `http://localhost:5000/api/reports/monthly?month=${month}&year=${year}`,
-    );
+  const generateReport = (e) => {
+    e.preventDefault();
 
-    setMonthlyReport(res.data);
+    if (tab === "monthly") {
+      load(`reports/monthly?month=${month}&year=${year}`, setMonthlyReport);
+    } else if (tab === "yearly") {
+      load(`reports/yearly?year=${year}`, setYearlyReport);
+    } else {
+      load(
+        `reports/incharge-detailed?incharge_id=${selectedInchargeId}&month=${inchargeMonth}&year=${year}`,
+        setDetailedInchargeReport,
+      );
+    }
   };
 
-  const fetchYearlyReport = async () => {
-    const res = await axios.get(
-      `http://localhost:5000/api/reports/yearly?year=${year}`,
-    );
-
-    setYearlyReport(res.data);
-  };
-
-  const fetchDetailedInchargeReport = async () => {
-    const res = await axios.get(
-      `http://localhost:5000/api/reports/incharge-detailed?incharge_id=${selectedInchargeId}&month=${month}&year=${year}`,
-    );
-
-    setDetailedInchargeReport(res.data);
-  };
   const downloadDetailedReportPdf = async () => {
     const element = document.getElementById("detailed-incharge-report");
 
@@ -92,6 +139,7 @@ function Reports() {
 
     clonedElement.style.backgroundColor = "#ffffff";
     clonedElement.style.color = "#000000";
+    clonedElement.style.border = "none";
     clonedElement.style.padding = "32px";
     clonedElement.style.width = "900px";
 
@@ -110,452 +158,245 @@ function Reports() {
     hiddenContainer.appendChild(clonedElement);
 
     document.body.appendChild(hiddenContainer);
+    setExporting(true);
 
-    const canvas = await html2canvas(clonedElement, {
-      scale: 2,
-      backgroundColor: "#ffffff",
-    });
+    try {
+      const canvas = await html2canvas(clonedElement, {
+        scale: 2,
+        backgroundColor: "#ffffff",
+      });
 
-    const imgData = canvas.toDataURL("image/png");
+      const imgData = canvas.toDataURL("image/png");
 
-    const pdf = new jsPDF("portrait", "mm", "a4");
+      const pdf = new jsPDF("portrait", "mm", "a4");
 
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
 
-    const imgWidth = pageWidth;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      const imgWidth = pageWidth;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
 
-    let heightLeft = imgHeight;
-    let position = 0;
+      let heightLeft = imgHeight;
+      let position = 0;
 
-    pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
+      // "FAST" is lossless compression; without it the file is about 20 MB.
+      const drawImage = () =>
+        pdf.addImage(
+          imgData,
+          "PNG",
+          0,
+          position,
+          imgWidth,
+          imgHeight,
+          "report",
+          "FAST",
+        );
 
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, "PNG", 0, position, imgWidth, imgHeight);
+      drawImage();
       heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        drawImage();
+        heightLeft -= pageHeight;
+      }
+
+      const { incharge, year: reportYear, month: reportMonth } =
+        detailedInchargeReport;
+      pdf.save(`${incharge}-${reportYear}-${reportMonth}-report.pdf`);
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to create the PDF!");
+    } finally {
+      document.body.removeChild(hiddenContainer);
+      setExporting(false);
     }
-
-    pdf.save(`${detailedInchargeReport.incharge}-${year}-${month}-report.pdf`);
-
-    document.body.removeChild(hiddenContainer);
   };
+
+  const report = detailedInchargeReport;
 
   return (
     <div>
-      <h1 className="text-3xl font-bold text-blue-700 mb-6">Reports</h1>
+      <PageHeader
+        title="Reports"
+        description="Summaries by month, by year, or by incharge"
+      />
 
-      {/* Monthly Report */}
-      <div className="bg-white rounded-xl shadow-md p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">Monthly Report</h2>
-
-        <div className="flex flex-wrap gap-4 mb-4">
-          <select
-            className="border p-2 rounded"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
+      <div
+        role="group"
+        aria-label="Report type"
+        className="inline-flex gap-1 p-1 mb-4 rounded-xl bg-track"
+      >
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className={`h-9 px-4 rounded-lg text-sm font-semibold transition-colors ${
+              tab === id
+                ? "bg-surface text-ink shadow-sm"
+                : "text-ink-soft hover:text-ink"
+            }`}
           >
-            {monthNames.map((item, index) => (
-              <option key={item} value={String(index + 1).padStart(2, "0")}>
-                {item}
-              </option>
-            ))}
-          </select>
+            {label}
+          </button>
+        ))}
+      </div>
 
+      <form
+        onSubmit={generateReport}
+        className="card p-5 mb-4 flex flex-wrap items-end gap-4"
+      >
+        {tab === "incharge" && (
+          <Field label="Incharge" className="flex-1 min-w-48">
+            <select
+              className="input"
+              value={selectedInchargeId}
+              onChange={(e) => setSelectedInchargeId(e.target.value)}
+              required
+            >
+              <option value="">Select incharge</option>
+              {incharges.map((person) => (
+                <option key={person.id} value={person.id}>
+                  {person.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        {tab !== "yearly" && (
+          <Field label="Month" className="flex-1 min-w-40">
+            <select
+              className="input"
+              value={tab === "monthly" ? month : inchargeMonth}
+              onChange={(e) =>
+                tab === "monthly"
+                  ? setMonth(e.target.value)
+                  : setInchargeMonth(e.target.value)
+              }
+            >
+              {tab === "incharge" && <option value="all">Whole year</option>}
+              {MONTH_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <Field label="Year" className="flex-1 min-w-28 max-w-xs">
           <input
-            className="border p-2 rounded"
+            className="input"
             type="number"
             value={year}
             onChange={(e) => setYear(e.target.value)}
+            required
           />
+        </Field>
 
-          <button
-            onClick={fetchMonthlyReport}
-            className="bg-blue-700 text-white px-4 py-2 rounded"
-          >
-            Generate Monthly
-          </button>
-        </div>
-      </div>
+        <button type="submit" className="btn btn-primary">
+          Generate report
+        </button>
+      </form>
 
-      {monthlyReport && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-10">
-          <div className="bg-white rounded-xl shadow-md p-6">
-            <h3 className="text-gray-500">Income</h3>
-            <h2 className="text-2xl font-bold text-green-600">
-              ₱{Number(monthlyReport.totalIncome).toFixed(2)}
-            </h2>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6">
-            <h3 className="text-gray-500">Expenses</h3>
-            <h2 className="text-2xl font-bold text-red-600">
-              ₱{Number(monthlyReport.totalExpenses).toFixed(2)}
-            </h2>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6">
-            <h3 className="text-gray-500">Balance</h3>
-            <h2 className="text-2xl font-bold text-blue-600">
-              ₱{Number(monthlyReport.balance).toFixed(2)}
-            </h2>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6">
-            <h3 className="text-gray-500">Transactions</h3>
-            <h2 className="text-2xl font-bold text-purple-600">
-              {Number(monthlyReport.totalTransactions).toFixed(0)}
-            </h2>
-          </div>
-        </div>
+      {tab === "monthly" && monthlyReport && (
+        <section>
+          <h2 className="font-semibold mt-8 mb-3">
+            {periodLabel(monthlyReport)}
+          </h2>
+          <SummaryStats report={monthlyReport} />
+        </section>
       )}
 
-      {/* Yearly Report */}
-      <div className="bg-white rounded-xl shadow-md p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">Yearly Report</h2>
+      {tab === "yearly" && yearlyReport && (
+        <section>
+          <h2 className="font-semibold mt-8 mb-3">Year {yearlyReport.year}</h2>
+          <SummaryStats report={yearlyReport} />
 
-        <div className="flex flex-wrap gap-4 mb-4">
-          <input
-            className="border p-2 rounded"
-            type="number"
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-          />
-
-          <button
-            onClick={fetchYearlyReport}
-            className="bg-green-700 text-white px-4 py-2 rounded"
-          >
-            Generate Yearly
-          </button>
-        </div>
-      </div>
-
-      {yearlyReport && (
-        <>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-            <div className="bg-white rounded-xl shadow-md p-6">
-              <h3 className="text-gray-500">Yearly Income</h3>
-              <h2 className="text-2xl font-bold text-green-600">
-                ₱{Number(yearlyReport.totalIncome).toFixed(2)}
-              </h2>
-            </div>
-
-            <div className="bg-white rounded-xl shadow-md p-6">
-              <h3 className="text-gray-500">Yearly Expenses</h3>
-              <h2 className="text-2xl font-bold text-red-600">
-                ₱{Number(yearlyReport.totalExpenses).toFixed(2)}
-              </h2>
-            </div>
-
-            <div className="bg-white rounded-xl shadow-md p-6">
-              <h3 className="text-gray-500">Yearly Balance</h3>
-              <h2 className="text-2xl font-bold text-blue-600">
-                ₱{Number(yearlyReport.balance).toFixed(2)}
-              </h2>
-            </div>
-
-            <div className="bg-white rounded-xl shadow-md p-6">
-              <h3 className="text-gray-500">Transactions</h3>
-              <h2 className="text-2xl font-bold text-purple-600">
-                {Number(yearlyReport.totalTransactions).toFixed(0)}
-              </h2>
-            </div>
+          <div className="card p-5 mt-4">
+            <h3 className="font-semibold mb-3">Income and expenses by month</h3>
+            <IncomeExpenseChart data={yearlyReport.monthlyBreakdown} />
           </div>
 
-          <div className="bg-white rounded-xl shadow-md p-6 mb-8">
-            <h2 className="text-xl font-bold mb-4">Income vs Expenses Chart</h2>
-
-            <div className="w-full h-80">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={yearlyReport.monthlyBreakdown}>
-                  <XAxis
-                    dataKey="month"
-                    tickFormatter={(value) => shortMonthNames[value - 1]}
-                  />
-
-                  <YAxis />
-
-                  <Tooltip
-                    formatter={(value) => `₱${Number(value).toFixed(2)}`}
-                  />
-
-                  <Legend />
-
-                  <Bar dataKey="income" name="Income" fill="#16a34a" />
-
-                  <Bar dataKey="expenses" name="Expenses" fill="#dc2626" />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-xl shadow-md p-6 mb-10">
-            <h2 className="text-xl font-bold mb-4">Monthly Breakdown</h2>
-
-            <table className="w-full border">
+          <div className="card mt-4 overflow-x-auto">
+            <table className="table table-tight">
               <thead>
-                <tr className="bg-gray-100">
-                  <th className="border p-2">Month</th>
-                  <th className="border p-2">Income</th>
-                  <th className="border p-2">Expenses</th>
-                  <th className="border p-2">Balance</th>
+                <tr>
+                  <th>Month</th>
+                  <th className="num">Income</th>
+                  <th className="num">Expenses</th>
+                  <th className="num">Balance</th>
                 </tr>
               </thead>
-
               <tbody>
                 {yearlyReport.monthlyBreakdown.map((item) => (
                   <tr key={item.month}>
-                    <td className="border p-2">{monthNames[item.month - 1]}</td>
-
-                    <td className="border p-2">
-                      ₱{Number(item.income).toFixed(2)}
-                    </td>
-
-                    <td className="border p-2">
-                      ₱{Number(item.expenses).toFixed(2)}
-                    </td>
-
-                    <td className="border p-2">
-                      ₱{Number(item.balance).toFixed(2)}
+                    <td className="font-medium">{MONTHS[item.month - 1]}</td>
+                    <td className="num">{formatPeso(item.income)}</td>
+                    <td className="num">{formatPeso(item.expenses)}</td>
+                    <td className="num font-semibold">
+                      {formatPeso(item.balance)}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+        </section>
       )}
 
-      {/* Detailed Incharge Report */}
-      <div className="bg-white rounded-xl shadow-md p-6 mb-6">
-        <h2 className="text-xl font-bold mb-4">Detailed Incharge Report</h2>
-
-        <div className="flex flex-wrap gap-4 mb-4">
-          <select
-            className="border p-2 rounded"
-            value={selectedInchargeId}
-            onChange={(e) => setSelectedInchargeId(e.target.value)}
-          >
-            <option value="">Select Incharge</option>
-
-            {incharges.map((person) => (
-              <option key={person.id} value={person.id}>
-                {person.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            className="border p-2 rounded"
-            value={month}
-            onChange={(e) => setMonth(e.target.value)}
-          >
-            <option value="all">Whole Year</option>
-
-            {monthNames.map((item, index) => (
-              <option key={item} value={String(index + 1).padStart(2, "0")}>
-                {item}
-              </option>
-            ))}
-          </select>
-
-          <input
-            className="border p-2 rounded"
-            type="number"
-            value={year}
-            onChange={(e) => setYear(e.target.value)}
-          />
-
-          <button
-            onClick={fetchDetailedInchargeReport}
-            disabled={!selectedInchargeId}
-            className="bg-purple-700 text-white px-4 py-2 rounded disabled:bg-gray-400"
-          >
-            Generate Detailed Report
-          </button>
-        </div>
-      </div>
-
-      {detailedInchargeReport && (
+      {tab === "incharge" && report && (
         <>
-          {/* BUTTON OUTSIDE PDF AREA */}
+          {/* Button stays outside the PDF area */}
           <div className="flex justify-end mb-4">
             <button
+              type="button"
               onClick={downloadDetailedReportPdf}
-              className="bg-blue-700 text-white px-4 py-2 rounded"
+              disabled={exporting}
+              className="btn btn-secondary"
             >
-              Download PDF
+              <Icon name="download" />
+              {exporting ? "Preparing PDF" : "Download PDF"}
             </button>
           </div>
 
-          {/* PDF AREA */}
-          <div
-            id="detailed-incharge-report"
-            className="bg-white rounded-xl shadow-md p-8 mb-8"
-          >
-            <div
-              style={{
-                textAlign: "center",
-                marginBottom: "32px",
-                paddingTop: "12px",
-                lineHeight: "1.6",
-              }}
-            >
-              <h1
-                style={{
-                  fontSize: "22px",
-                  fontWeight: "700",
-                  margin: "0 0 8px 0",
-                  lineHeight: "1.8",
-                  paddingTop: "6px",
-                  paddingBottom: "6px",
-                }}
-              >
-                {detailedInchargeReport.incharge}
-              </h1>
-
-              <h2
-                style={{
-                  fontSize: "18px",
-                  fontWeight: "600",
-                  margin: "0 0 6px 0",
-                  lineHeight: "1.6",
-                }}
-              >
-                Income and Expense Report
+          {/* PDF area */}
+          <div id="detailed-incharge-report" className="card p-5 sm:p-8">
+            <div className="text-center mb-8 leading-relaxed">
+              <h2 className="text-[22px] font-bold py-1.5">
+                {report.incharge}
               </h2>
-
-              <p
-                style={{
-                  fontSize: "14px",
-                  color: "#374151",
-                  margin: 0,
-                  lineHeight: "1.6",
-                }}
-              >
-                {month === "all"
-                  ? `January - December ${year}`
-                  : `${monthNames[Number(month) - 1]} ${year}`}
+              <p className="text-lg font-semibold mb-1.5">
+                Income and Expense Report
               </p>
+              <p className="text-sm text-ink-soft">{periodLabel(report)}</p>
             </div>
 
-            {detailedInchargeReport.totalIncome === 0 &&
-              detailedInchargeReport.totalExpenses === 0 && (
-                <div className="bg-yellow-100 border border-yellow-300 text-yellow-800 p-4 rounded mb-6">
+            {report.incomeByCategory.length === 0 &&
+              report.expensesByCategory.length === 0 && (
+                <p className="bg-expense-soft text-expense-ink p-4 rounded-[10px] mb-6">
                   No transactions found for this incharge and selected period.
-                </div>
+                </p>
               )}
 
-            <div className="border-t border-b py-3 mb-4 flex justify-between font-bold">
-              <span>ACCOUNT</span>
-              <span>TOTAL</span>
-            </div>
+            <ReportSection
+              title="Income"
+              categories={report.incomeByCategory}
+              total={report.totalIncome}
+            />
+            <ReportSection
+              title="Expenses"
+              categories={report.expensesByCategory}
+              total={report.totalExpenses}
+            />
 
-            {/* INCOME */}
-            <div className="mb-8">
-              <h3 className="font-bold text-lg mb-3">Income</h3>
-
-              {detailedInchargeReport.incomeByCategory.length === 0 && (
-                <p className="text-gray-500 mb-4">No income transactions.</p>
-              )}
-
-              {detailedInchargeReport.incomeByCategory.map((category) => (
-                <div key={category.category} className="mb-5">
-                  <div className="flex justify-between font-semibold border-b pb-1">
-                    <span>{category.category}</span>
-
-                    <span>₱{Number(category.total).toFixed(2)}</span>
-                  </div>
-
-                  <div className="ml-6 mt-2 space-y-2 text-sm text-gray-600">
-                    {category.transactions.map((transaction) => (
-                      <div
-                        key={transaction.id}
-                        className="grid grid-cols-4 gap-2"
-                      >
-                        <span>{transaction.transaction_date}</span>
-
-                        <span>
-                          {transaction.description || "No description"}
-                        </span>
-
-                        <span>{transaction.payment_method || "N/A"}</span>
-
-                        <span className="text-right font-medium">
-                          ₱{Number(transaction.amount).toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              <div className="border-t pt-2 flex justify-between font-bold">
-                <span>Total Income</span>
-
-                <span>
-                  ₱{Number(detailedInchargeReport.totalIncome).toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            {/* EXPENSES */}
-            <div className="mb-8">
-              <h3 className="font-bold text-lg mb-3">Expenses</h3>
-
-              {detailedInchargeReport.expensesByCategory.length === 0 && (
-                <p className="text-gray-500 mb-4">No expense transactions.</p>
-              )}
-
-              {detailedInchargeReport.expensesByCategory.map((category) => (
-                <div key={category.category} className="mb-5">
-                  <div className="flex justify-between font-semibold border-b pb-1">
-                    <span>{category.category}</span>
-
-                    <span>₱{Number(category.total).toFixed(2)}</span>
-                  </div>
-
-                  <div className="ml-6 mt-2 space-y-2 text-sm text-gray-600">
-                    {category.transactions.map((transaction) => (
-                      <div
-                        key={transaction.id}
-                        className="grid grid-cols-4 gap-2"
-                      >
-                        <span>{transaction.transaction_date}</span>
-
-                        <span>
-                          {transaction.description || "No description"}
-                        </span>
-
-                        <span>{transaction.payment_method || "N/A"}</span>
-
-                        <span className="text-right font-medium">
-                          ₱{Number(transaction.amount).toFixed(2)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              <div className="border-t pt-2 flex justify-between font-bold">
-                <span>Total Expenses</span>
-
-                <span>
-                  ₱{Number(detailedInchargeReport.totalExpenses).toFixed(2)}
-                </span>
-              </div>
-            </div>
-
-            {/* BALANCE */}
-            <div className="border-t-4 border-gray-700 pt-4 flex justify-between text-xl font-bold">
-              <span>Net Balance</span>
-
-              <span>₱{Number(detailedInchargeReport.balance).toFixed(2)}</span>
+            <div className="border-t-2 border-ink pt-4 flex justify-between gap-4 text-xl font-bold">
+              <span>Net balance</span>
+              <span className="tabular-nums">{formatPeso(report.balance)}</span>
             </div>
           </div>
         </>
