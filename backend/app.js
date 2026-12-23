@@ -7,7 +7,10 @@ const reportRoutes = require("./routes/reportRoutes");
 const supabase = require("./config/supabase");
 const inchargeRoutes = require("./routes/inchargeRoutes");
 const authRoutes = require("./routes/authRoutes");
+const accountRoutes = require("./routes/accountRoutes");
+const { getActivity } = require("./controllers/activityController");
 const requireAuth = require("./middleware/requireAuth");
+const { requireAdmin, blockViewerChanges } = require("./middleware/requireRole");
 const { frontendUrls } = require("./config/urls");
 
 const app = express();
@@ -34,6 +37,10 @@ app.use("/api/auth", authRoutes);
 
 // Everything below needs a login.
 app.use("/api", requireAuth);
+app.use("/api", blockViewerChanges);
+
+app.use("/api/accounts", requireAdmin, accountRoutes);
+app.get("/api/activity", requireAdmin, getActivity);
 
 app.get("/api/test-supabase", async (req, res) => {
   const { data, error } = await supabase.from("transactions").select("*").limit(1);

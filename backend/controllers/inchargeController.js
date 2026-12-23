@@ -1,4 +1,5 @@
 const supabase = require("../config/supabase");
+const { logActivity } = require("../services/activity");
 
 const getIncharges = async (req, res) => {
   const { data, error } = await supabase
@@ -25,21 +26,38 @@ const createIncharge = async (req, res) => {
     return res.status(500).json({ message: error.message });
   }
 
+  await logActivity(req.user, {
+    action: "added",
+    itemType: "incharge",
+    itemId: data[0].id,
+    summary: data[0].name,
+  });
   res.status(201).json(data[0]);
 };
 
 const deleteIncharge = async (req, res) => {
   const { id } = req.params;
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("incharges")
     .delete()
-    .eq("id", id);
+    .eq("id", id)
+    .select();
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
+  if (data.length === 0) {
+    return res.status(404).json({ message: "Incharge not found." });
+  }
+
+  await logActivity(req.user, {
+    action: "deleted",
+    itemType: "incharge",
+    itemId: id,
+    summary: data[0].name,
+  });
   res.json({ message: "Incharge deleted successfully" });
 };
 

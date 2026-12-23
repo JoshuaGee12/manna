@@ -6,6 +6,13 @@ const {
   clearSession,
   hasAccess,
 } = require("../utils/session");
+const { getRole, getName } = require("../utils/roles");
+
+const describeUser = (user) => ({
+  email: user.email,
+  name: getName(user),
+  role: getRole(user),
+});
 
 const login = async (req, res) => {
   const { email, password } = req.body || {};
@@ -38,7 +45,7 @@ const login = async (req, res) => {
   }
 
   setSession(res, data.session);
-  res.json({ email: data.user.email });
+  res.json(describeUser(data.user));
 };
 
 const logout = async (req, res) => {
@@ -54,7 +61,7 @@ const logout = async (req, res) => {
 };
 
 const getCurrentUser = (req, res) => {
-  res.json({ email: req.user.email });
+  res.json(describeUser(req.user));
 };
 
 module.exports = { login, logout, getCurrentUser };

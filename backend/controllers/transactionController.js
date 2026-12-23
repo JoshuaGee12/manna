@@ -1,5 +1,13 @@
 const supabase = require("../config/supabase");
 const { getLastDayOfMonth } = require("../utils/date");
+const { saveProfile } = require("../services/accounts");
+const {
+  compareTransactions,
+  describeTransaction,
+  logActivity,
+} = require("../services/activity");
+
+const WITH_NAMES = "*, categories (name), incharges (name)";
 
 const getTransactions = async (req, res) => {
   const { type, month, year, search, page = 1, limit = 10 } = req.query;
@@ -26,6 +34,9 @@ const getTransactions = async (req, res) => {
       incharges (
         name,
         contact_no
+      ),
+      recorder:profiles!recorded_by (
+        full_name
       )
     `,
       { count: "exact" }
@@ -78,6 +89,8 @@ const createTransaction = async (req, res) => {
     incharge_id,
   } = req.body;
 
+  const hasProfile = await saveProfile(req.user);
+
   const { data, error } = await supabase
     .from("transactions")
     .insert([
@@ -90,14 +103,22 @@ const createTransaction = async (req, res) => {
         payment_method,
         reference_no,
         incharge_id,
+        recorded_by: hasProfile ? req.user.id : null,
       },
     ])
-    .select();
+    .select(WITH_NAMES);
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
+  await logActivity(req.user, {
+    action: "added",
+    itemType: "transaction",
+    itemId: data[0].id,
+    summary: data[0].description,
+    details: describeTransaction(data[0]),
+  });
   res.status(201).json(data[0]);
 };
 
@@ -115,6 +136,16 @@ const updateTransaction = async (req, res) => {
     incharge_id,
   } = req.body;
 
+  const { data: before, error: readError } = await supabase
+    .from("transactions")
+    .select(WITH_NAMES)
+    .eq("id", id)
+    .maybeSingle();
+
+  if (readError) {
+    return res.status(500).json({ message: readError.message });
+  }
+
   const { data, error } = await supabase
     .from("transactions")
     .update({
@@ -128,24 +159,53 @@ const updateTransaction = async (req, res) => {
       incharge_id,
     })
     .eq("id", id)
-    .select();
+    .select(WITH_NAMES);
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
+  if (!before || data.length === 0) {
+    return res.status(404).json({ message: "Transaction not found." });
+  }
+
+  const changes = compareTransactions(before, data[0]);
+  if (Object.keys(changes).length > 0) {
+    await logActivity(req.user, {
+      action: "changed",
+      itemType: "transaction",
+      itemId: id,
+      summary: data[0].description,
+      details: changes,
+    });
+  }
   res.json(data[0]);
 };
 
 const deleteTransaction = async (req, res) => {
   const { id } = req.params;
 
-  const { error } = await supabase.from("transactions").delete().eq("id", id);
+  const { data, error } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("id", id)
+    .select(WITH_NAMES);
 
   if (error) {
     return res.status(500).json({ message: error.message });
   }
 
+  if (data.length === 0) {
+    return res.status(404).json({ message: "Transaction not found." });
+  }
+
+  await logActivity(req.user, {
+    action: "deleted",
+    itemType: "transaction",
+    itemId: id,
+    summary: data[0].description,
+    details: describeTransaction(data[0]),
+  });
   res.json({ message: "Transaction deleted successfully" });
 };
 

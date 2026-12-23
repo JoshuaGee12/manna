@@ -5,9 +5,10 @@ const fs = require("fs");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
 const supabase = require("../config/supabase");
+const { isMissingTable } = require("../services/activity");
 
 // Tables come after the ones they refer to, which is the order to restore in.
-const TABLES = ["profiles", "categories", "incharges", "transactions"];
+const TABLES = ["profiles", "categories", "incharges", "transactions", "activity_log"];
 const PAGE_SIZE = 500;
 
 const readTable = async (table) => {
@@ -21,6 +22,7 @@ const readTable = async (table) => {
       .order("id")
       .range(rows.length, rows.length + PAGE_SIZE - 1);
 
+    if (table === "activity_log" && isMissingTable(error)) return [];
     if (error) throw new Error(`Could not read ${table}: ${error.message}`);
     total = count;
     rows.push(...data);
@@ -37,7 +39,8 @@ const toCsv = (rows) => {
   if (rows.length === 0) return "";
   const columns = Object.keys(rows[0]);
   const cell = (value) => {
-    const text = value === null ? "" : String(value);
+    const text =
+      value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
     return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
   const lines = [columns, ...rows.map((row) => columns.map((name) => row[name]))];
