@@ -210,17 +210,7 @@ function Transactions({ canEdit, isAdmin }) {
     setFormError("");
     setSaving(true);
 
-    // A remembered incharge may have been deleted since.
-    const inchargeExists = incharges.some(
-      ({ id }) => String(id) === String(formData.incharge_id),
-    );
-    const payload = {
-      ...formData,
-      amount: Number(formData.amount),
-      // The database rejects an empty string here.
-      incharge_id:
-        editingId || inchargeExists ? formData.incharge_id || null : null,
-    };
+    const payload = { ...formData, amount: Number(formData.amount) };
 
     try {
       if (editingId) {
@@ -741,11 +731,12 @@ function Transactions({ canEdit, isAdmin }) {
               />
             </Field>
 
-            <Field label="Incharge" optional>
+            <Field label="Incharge">
               <select
                 name="incharge_id"
                 value={formData.incharge_id}
                 onChange={handleChange}
+                required
                 className="input"
               >
                 <option value="">Select incharge</option>

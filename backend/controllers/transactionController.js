@@ -123,6 +123,8 @@ const exportTransactions = async (req, res) => {
   res.json(data);
 };
 
+const INCHARGE_MESSAGE = "Choose an incharge.";
+
 const createTransaction = async (req, res) => {
   const {
     type,
@@ -134,6 +136,10 @@ const createTransaction = async (req, res) => {
     reference_no,
     incharge_id,
   } = req.body;
+
+  if (!incharge_id) {
+    return res.status(400).json({ message: INCHARGE_MESSAGE });
+  }
 
   const hasProfile = await saveProfile(req.user);
 
@@ -181,6 +187,10 @@ const updateTransaction = async (req, res) => {
     reference_no,
     incharge_id,
   } = req.body;
+
+  if (!incharge_id) {
+    return res.status(400).json({ message: INCHARGE_MESSAGE });
+  }
 
   const { data: before, error: readError } = await supabase
     .from("transactions")

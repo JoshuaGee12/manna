@@ -74,10 +74,13 @@ function Loans({ canEdit, isAdmin }) {
       Promise.all([
         axios.get("/api/loans"),
         axios.get("/api/reports/dashboard"),
+        axios.get("/api/incharges/balances"),
       ])
-        .then(([loansRes, summaryRes]) => {
+        .then(([loansRes, summaryRes, balancesRes]) => {
           setLoans(loansRes.data);
           setSummary(summaryRes.data);
+          // Without the one for records that have no incharge.
+          setIncharges(balancesRes.data.filter(({ id }) => id !== null));
           setError("");
         })
         .catch((err) => {
@@ -89,13 +92,6 @@ function Loans({ canEdit, isAdmin }) {
 
   useEffect(() => {
     loadLoans();
-    axios
-      .get("/api/incharges")
-      .then((res) => setIncharges(res.data))
-      .catch((err) => {
-        console.error(err);
-        toast.error("Failed to load incharges!");
-      });
   }, [loadLoans]);
 
   const handleAdded = () => {

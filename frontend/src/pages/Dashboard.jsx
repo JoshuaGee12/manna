@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
+import Avatar from "../components/Avatar";
+import Balance from "../components/Balance";
 import BudgetMeter from "../components/BudgetMeter";
 import HeroPanel from "../components/HeroPanel";
 import Icon from "../components/Icon";
@@ -96,6 +98,31 @@ function BudgetsCard({ budgets, canEdit }) {
   );
 }
 
+// Who holds the money now, the largest amount first.
+function InchargesCard({ balances }) {
+  const holders = balances
+    .filter(({ records }) => records > 0)
+    .sort((a, b) => b.balance - a.balance);
+  if (holders.length === 0) return null;
+
+  return (
+    <section className="card p-6 mt-4">
+      <CardHeader title="Cash held by incharges" to="/incharges" link="See all" />
+      <ul className="grid gap-x-10 gap-y-4 sm:grid-cols-2 xl:grid-cols-3">
+        {holders.map(({ id, name, balance }) => (
+          <li key={id ?? "unassigned"} className="flex items-center gap-3.5">
+            <Avatar name={name ?? "?"} />
+            <p className="flex-1 min-w-0 font-medium wrap-anywhere">
+              {name ?? "Unassigned"}
+            </p>
+            <Balance balance={balance} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function LatestTransactions({ transactions }) {
   return (
     <section className="card p-6">
@@ -117,6 +144,7 @@ function Dashboard({ name, canEdit }) {
   const [chartData, setChartData] = useState([]);
   const [recent, setRecent] = useState(null);
   const [budgets, setBudgets] = useState(null);
+  const [balances, setBalances] = useState([]);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -133,6 +161,7 @@ function Dashboard({ name, canEdit }) {
       load("reports/dashboard-chart", { year }, setChartData),
       load("transactions", { page: 1, limit: 5 }, (res) => setRecent(res.data)),
       load("budgets", { year, month }, setBudgets),
+      load("incharges/balances", {}, setBalances),
     ]).catch((error) => {
       console.error(error);
       if (active) toast.error("Some of the dashboard could not be loaded.");
@@ -171,6 +200,8 @@ function Dashboard({ name, canEdit }) {
         <MonthPanel summary={summary} />
         <BudgetsCard budgets={budgets} canEdit={canEdit} />
       </div>
+
+      <InchargesCard balances={balances} />
 
       <div className="grid gap-4 mt-4 xl:grid-cols-2">
         <section className="card p-6 flex flex-col">
