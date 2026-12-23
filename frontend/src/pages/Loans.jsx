@@ -149,7 +149,7 @@ function Loans({ canEdit, isAdmin }) {
         title="Member loans"
         description="Church funds lent to members and paid back"
       >
-        {isAdmin && (
+        {canEdit && (
           <button
             type="button"
             onClick={() => setFormOpen(true)}
@@ -224,7 +224,7 @@ function Loans({ canEdit, isAdmin }) {
         </>
       )}
 
-      {isAdmin && loans && (
+      {canEdit && loans && (
         <AddButton label="Add loan" onClick={() => setFormOpen(true)} />
       )}
 
