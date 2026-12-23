@@ -7,10 +7,10 @@ import {
   FormError,
   PageHeader,
   Pager,
-  TypeBadge,
 } from "../components/ui";
+import { CategoryTile, SignedAmount } from "../components/TransactionParts";
 import { errorMessage } from "../lib/errors";
-import { formatDate, formatDateTime, formatPeso } from "../lib/format";
+import { formatDate, formatDateTime } from "../lib/format";
 
 function Trash() {
   const [page, setPage] = useState(1);
@@ -83,25 +83,34 @@ function Trash() {
                   return (
                     <tr key={id}>
                       <td>
-                        <p className="font-medium">
-                          {record.description || "No description"}
-                        </p>
-                        <p className="mb-1 text-[13px] text-ink-soft">
-                          {[
-                            formatDate(record.transaction_date),
-                            entry.category_name,
-                          ]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </p>
-                        <TypeBadge type={record.type} />
-                        <p className="md:hidden mt-1 text-[13px] text-ink-soft">
-                          Deleted by {deleted}
-                        </p>
+                        <div className="flex items-center gap-3.5">
+                          <span className="hidden sm:block">
+                            <CategoryTile
+                              type={record.type}
+                              category={entry.category_name}
+                            />
+                          </span>
+                          <div>
+                            <p className="font-medium wrap-anywhere">
+                              {record.description || "No description"}
+                            </p>
+                            <p className="text-[13px] text-ink-soft">
+                              {[
+                                formatDate(record.transaction_date),
+                                entry.category_name,
+                              ]
+                                .filter(Boolean)
+                                .join(", ")}
+                            </p>
+                            <p className="md:hidden text-[13px] text-ink-soft">
+                              Deleted by {deleted}
+                            </p>
+                          </div>
+                        </div>
                       </td>
                       <td className="hidden md:table-cell">{deleted}</td>
-                      <td className="num font-semibold">
-                        {formatPeso(record.amount)}
+                      <td className="num">
+                        <SignedAmount type={record.type} amount={record.amount} />
                       </td>
                       <td className="text-right">
                         <button

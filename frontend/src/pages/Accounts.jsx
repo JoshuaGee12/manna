@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import {
   ConfirmDelete,
@@ -121,14 +122,21 @@ function Accounts({ email: ownEmail }) {
               {accounts.map((account) => (
                 <tr key={account.id}>
                   <td className="break-all">
-                    <p className="font-medium">
-                      {account.name || account.email}
-                    </p>
-                    {account.name && (
-                      <p className="text-[13px] text-ink-soft">
-                        {account.email}
-                      </p>
-                    )}
+                    <div className="flex items-center gap-3.5">
+                      <span className="hidden sm:block">
+                        <Avatar name={account.name || account.email} />
+                      </span>
+                      <div>
+                        <p className="font-medium">
+                          {account.name || account.email}
+                        </p>
+                        {account.name && (
+                          <p className="text-[13px] text-ink-soft">
+                            {account.email}
+                          </p>
+                        )}
+                      </div>
+                    </div>
                   </td>
                   <td>{roleLabel(account.role)}</td>
                   <td className="hidden md:table-cell whitespace-nowrap">

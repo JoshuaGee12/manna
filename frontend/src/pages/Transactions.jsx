@@ -1,16 +1,22 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
+import AddButton from "../components/AddButton";
 import Icon from "../components/Icon";
+import TransactionDetails from "../components/TransactionDetails";
+import {
+  CategoryTile,
+  SignedAmount,
+  TransactionList,
+  TransactionNotes,
+} from "../components/TransactionParts";
 import {
   ConfirmDelete,
-  EmptyRow,
   Field,
   FormError,
   Modal,
   PageHeader,
-  TypeBadge,
 } from "../components/ui";
 import {
   MONTH_OPTIONS,
@@ -19,6 +25,13 @@ import {
   formatPeso,
 } from "../lib/format";
 import { errorMessage } from "../lib/errors";
+import { readLastChoices, saveLastChoices } from "../lib/lastChoices";
+import {
+  THIS_WEEK,
+  isFullYear,
+  quickPeriods,
+  thisWeek,
+} from "../lib/period";
 import { downloadTransactionsXlsx } from "../lib/transactionsXlsx";
 
 const emptyFilters = () => ({
@@ -28,13 +41,48 @@ const emptyFilters = () => ({
   search: "",
 });
 
+const TYPING_PAUSE = 350;
+
+// Completes a half-typed year, and a month that has no year.
+const completeFilters = (filters) => {
+  const { month, year } = filters;
+  const needsYear = month !== THIS_WEEK && (month !== "" || year !== "");
+  return needsYear && !isFullYear(year)
+    ? { ...filters, year: currentYear() }
+    : filters;
+};
+
+const toParams = ({ month, year, ...others }) =>
+  month === THIS_WEEK
+    ? { ...others, ...thisWeek() }
+    : { ...others, month, year };
+
+const newTransaction = () => ({
+  type: "income",
+  amount: "",
+  category_id: "",
+  description: "",
+  reference_no: "",
+  ...readLastChoices(),
+});
+
 function Transactions({ canEdit, isAdmin }) {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [incharges, setIncharges] = useState([]);
   const [editingId, setEditingId] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
+  // The Dashboard's add button opens this page with the form ready.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [formOpen, setFormOpen] = useState(
+    canEdit && location.state?.add === true,
+  );
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  // How many were added without closing the form, and the last one.
+  const [added, setAdded] = useState({ count: 0, last: "" });
+  const amountInput = useRef(null);
+  const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -47,30 +95,30 @@ function Transactions({ canEdit, isAdmin }) {
   });
 
   const [filters, setFilters] = useState(emptyFilters);
+  const typingTimer = useRef(null);
+  const latestRequest = useRef(0);
 
-  const [formData, setFormData] = useState({
-    type: "income",
-    amount: "",
-    category_id: "",
-    description: "",
-    transaction_date: "",
-    payment_method: "Cash",
-    reference_no: "",
-    incharge_id: "",
-  });
+  const [formData, setFormData] = useState(newTransaction);
 
   const fetchTransactions = async (
     page = 1,
     { limit = pagination.limit || 10, activeFilters = filters } = {},
   ) => {
+    clearTimeout(typingTimer.current);
+    latestRequest.current += 1;
+    const request = latestRequest.current;
+
     try {
       const res = await axios.get("/api/transactions", {
         params: {
-          ...activeFilters,
+          ...toParams(completeFilters(activeFilters)),
           page,
           limit,
         },
       });
+
+      // The filters changed again while this one was loading.
+      if (request !== latestRequest.current) return;
 
       if (Array.isArray(res.data)) {
         setTransactions(res.data);
@@ -93,6 +141,7 @@ function Transactions({ canEdit, isAdmin }) {
       }
       setLoaded(true);
     } catch (error) {
+      if (request !== latestRequest.current) return;
       console.error(error);
       toast.error("Failed to load transactions!");
     }
@@ -112,7 +161,13 @@ function Transactions({ canEdit, isAdmin }) {
     fetchTransactions(1);
     fetchCategories();
     fetchIncharges();
+    return () => clearTimeout(typingTimer.current);
   }, []);
+
+  // Forget the request, so refreshing the page does not open the form again.
+  useEffect(() => {
+    if (location.state?.add) navigate(".", { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const filteredCategories = categories.filter(
     (category) => category.type === formData.type,
@@ -136,17 +191,8 @@ function Transactions({ canEdit, isAdmin }) {
   const resetForm = () => {
     setEditingId(null);
     setFormError("");
-
-    setFormData({
-      type: "income",
-      amount: "",
-      category_id: "",
-      description: "",
-      transaction_date: "",
-      payment_method: "Cash",
-      reference_no: "",
-      incharge_id: "",
-    });
+    setAdded({ count: 0, last: "" });
+    setFormData(newTransaction());
   };
 
   const openNewForm = () => {
@@ -159,36 +205,71 @@ function Transactions({ canEdit, isAdmin }) {
     resetForm();
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const saveTransaction = async ({ addAnother }) => {
     setFormError("");
+    setSaving(true);
 
+    // A remembered incharge may have been deleted since.
+    const inchargeExists = incharges.some(
+      ({ id }) => String(id) === String(formData.incharge_id),
+    );
     const payload = {
       ...formData,
       amount: Number(formData.amount),
       // The database rejects an empty string here.
-      incharge_id: formData.incharge_id || null,
+      incharge_id:
+        editingId || inchargeExists ? formData.incharge_id || null : null,
     };
 
     try {
       if (editingId) {
-        await axios.put(
-          `/api/transactions/${editingId}`,
-          payload,
-        );
-
-        toast.success("Transaction updated successfully!");
+        await axios.put(`/api/transactions/${editingId}`, payload);
       } else {
         await axios.post("/api/transactions", payload);
-
-        toast.success("Transaction added successfully!");
+        saveLastChoices(payload);
       }
 
-      closeForm();
+      if (addAnother) {
+        const category = categories.find(
+          ({ id }) => String(id) === String(formData.category_id),
+        );
+        setAdded(({ count }) => ({
+          count: count + 1,
+          last: `${category?.name}, ${formatPeso(payload.amount)}`,
+        }));
+        setFormData({
+          ...formData,
+          amount: "",
+          description: "",
+          reference_no: "",
+        });
+        amountInput.current.focus();
+      } else {
+        toast.success(
+          editingId
+            ? "Transaction updated successfully!"
+            : "Transaction added successfully!",
+        );
+        closeForm();
+      }
+
       fetchTransactions(1);
     } catch (error) {
       console.error(error);
       setFormError("The transaction was not saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveTransaction({ addAnother: false });
+  };
+
+  const handleAddAnother = (e) => {
+    if (e.currentTarget.form.reportValidity()) {
+      saveTransaction({ addAnother: true });
     }
   };
 
@@ -228,46 +309,59 @@ function Transactions({ canEdit, isAdmin }) {
     }
   };
 
-  const handleFilterChange = (e) => {
-    setFilters({
-      ...filters,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // Loads what the filters say and returns them.
-  const showFiltered = () => {
-    // A month needs a year, so an empty year means the current one.
-    const applied =
-      filters.month && !filters.year
-        ? { ...filters, year: currentYear() }
-        : filters;
+  const applyFilters = (next) => {
+    const applied = completeFilters(next);
     setFilters(applied);
     fetchTransactions(1, { activeFilters: applied });
     return applied;
   };
 
-  const applyFilters = (e) => {
+  const handleSelectFilter = (e) => {
+    const next = { ...filters, [e.target.name]: e.target.value };
+    if (next.month === THIS_WEEK) next.year = "";
+    else if (filters.month === THIS_WEEK) next.year = currentYear();
+    applyFilters(next);
+  };
+
+  // Waits for a pause in the typing, and for the whole year.
+  const handleTypedFilter = (e) => {
+    const next = { ...filters, [e.target.name]: e.target.value };
+    setFilters(next);
+    clearTimeout(typingTimer.current);
+    if (completeFilters(next) === next) {
+      typingTimer.current = setTimeout(
+        () => fetchTransactions(1, { activeFilters: next }),
+        TYPING_PAUSE,
+      );
+    }
+  };
+
+  const finishYear = () => {
+    if (completeFilters(filters) !== filters) applyFilters(filters);
+  };
+
+  const submitFilters = (e) => {
     e.preventDefault();
-    showFiltered();
+    applyFilters(filters);
   };
 
   const handleExport = async () => {
     setExporting(true);
     // Refresh the list too, so it always matches the file.
-    const applied = showFiltered();
+    const applied = applyFilters(filters);
+    const params = toParams(applied);
 
     try {
       const res = await axios.get("/api/transactions/export", {
-        params: applied,
+        params,
       });
       if (res.data.length === 0) {
         toast.info("There are no transactions to export.");
         return;
       }
-      const period = [applied.year || "all-years", applied.month]
-        .filter(Boolean)
-        .join("-");
+      const period = params.from
+        ? `${params.from}-to-${params.to}`
+        : [params.year || "all-years", params.month].filter(Boolean).join("-");
       downloadTransactionsXlsx(res.data, `manna-transactions-${period}.xlsx`);
     } catch (error) {
       console.error(error);
@@ -277,11 +371,7 @@ function Transactions({ canEdit, isAdmin }) {
     }
   };
 
-  const clearFilters = () => {
-    const cleared = emptyFilters();
-    setFilters(cleared);
-    fetchTransactions(1, { activeFilters: cleared });
-  };
+  const clearFilters = () => applyFilters(emptyFilters());
 
   const changePage = (newPage) => {
     if (newPage < 1 || newPage > pagination.totalPages) return;
@@ -292,8 +382,41 @@ function Transactions({ canEdit, isAdmin }) {
     fetchTransactions(1, { limit: Number(e.target.value) });
   };
 
+  const editViewed = (transaction) => {
+    setViewing(null);
+    handleEdit(transaction);
+  };
+
+  const deleteViewed = (transaction) => {
+    setViewing(null);
+    setDeleting(transaction);
+  };
+
+  const rowActions = (transaction) => (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        onClick={() => handleEdit(transaction)}
+        className="icon-btn"
+        aria-label="Edit transaction"
+        title="Edit"
+      >
+        <Icon name="edit" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setDeleting(transaction)}
+        className="icon-btn icon-btn-danger"
+        aria-label="Delete transaction"
+        title="Delete"
+      >
+        <Icon name="trash" />
+      </button>
+    </div>
+  );
+
   return (
-    <div>
+    <div className="pb-16 lg:pb-0">
       <PageHeader
         title="Transactions"
         description="Record and review income and expenses"
@@ -318,7 +441,7 @@ function Transactions({ canEdit, isAdmin }) {
             <button
               type="button"
               onClick={openNewForm}
-              className="btn btn-primary"
+              className="btn btn-primary hidden lg:inline-flex"
             >
               <Icon name="plus" />
               Add transaction
@@ -328,9 +451,35 @@ function Transactions({ canEdit, isAdmin }) {
       </PageHeader>
 
       <form
-        onSubmit={applyFilters}
+        onSubmit={submitFilters}
         className="card p-4 mb-4 flex flex-wrap items-center gap-3"
       >
+        <div
+          role="group"
+          aria-label="Quick dates"
+          className="grid grid-cols-2 sm:flex gap-2 w-full"
+        >
+          {quickPeriods().map(({ label, period }) => {
+            const chosen =
+              filters.month === period.month && filters.year === period.year;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => applyFilters({ ...filters, ...period })}
+                className={`h-10 px-4 rounded-full border text-sm font-semibold transition-colors ${
+                  chosen
+                    ? "bg-brand-soft border-brand-soft text-brand-ink"
+                    : "border-line-strong text-ink-soft hover:text-ink hover:bg-subtle"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative flex-[2] min-w-56">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft">
             <Icon name="search" size={16} />
@@ -341,7 +490,7 @@ function Transactions({ canEdit, isAdmin }) {
             aria-label="Search description"
             placeholder="Search description"
             value={filters.search}
-            onChange={handleFilterChange}
+            onChange={handleTypedFilter}
             className="input"
             style={{ paddingLeft: "36px" }}
           />
@@ -351,7 +500,7 @@ function Transactions({ canEdit, isAdmin }) {
           name="type"
           aria-label="Type"
           value={filters.type}
-          onChange={handleFilterChange}
+          onChange={handleSelectFilter}
           className="input flex-1 min-w-32"
         >
           <option value="all">All types</option>
@@ -363,10 +512,11 @@ function Transactions({ canEdit, isAdmin }) {
           name="month"
           aria-label="Month"
           value={filters.month}
-          onChange={handleFilterChange}
+          onChange={handleSelectFilter}
           className="input flex-1 min-w-36"
         >
           <option value="">All months</option>
+          <option value={THIS_WEEK}>This week</option>
           {MONTH_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
               {label}
@@ -378,137 +528,100 @@ function Transactions({ canEdit, isAdmin }) {
           type="number"
           name="year"
           aria-label="Year"
-          placeholder="All years"
+          placeholder={filters.month === THIS_WEEK ? "" : "All years"}
+          disabled={filters.month === THIS_WEEK}
           min="1900"
           max="2100"
           value={filters.year}
-          onChange={handleFilterChange}
-          className="input flex-1 min-w-24"
+          onChange={handleTypedFilter}
+          onBlur={finishYear}
+          className="input flex-1 min-w-24 disabled:opacity-50"
         />
 
-        <div className="flex gap-2">
-          <button type="submit" className="btn btn-primary">
-            Apply
-          </button>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="btn btn-secondary"
-          >
-            Clear
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="btn btn-secondary"
+        >
+          Clear
+        </button>
       </form>
 
       <div className="card">
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th className="hidden xl:table-cell">Date</th>
-                <th>Description</th>
-                <th className="hidden xl:table-cell">Type</th>
-                <th className="hidden xl:table-cell">Category</th>
-                <th className="hidden xl:table-cell">Incharge</th>
-                <th className="hidden xl:table-cell">Payment</th>
-                <th className="num">Amount</th>
-                {canEdit && (
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
+        {loaded && transactions.length === 0 && (
+          <p className="px-5 py-10 text-center text-sm text-ink-soft">
+            No transactions found. Try different dates or filters.
+          </p>
+        )}
 
-            <tbody>
-              {transactions.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {formatDate(transaction.transaction_date)}
-                  </td>
-                  <td className="xl:min-w-48">
-                    <p className="font-medium">
-                      {transaction.description || "No description"}
-                    </p>
-                    {transaction.reference_no && (
-                      <p className="text-[13px] text-ink-soft">
-                        Ref. {transaction.reference_no}
-                      </p>
-                    )}
-                    {transaction.recorder && (
-                      <p className="text-[13px] text-ink-soft">
-                        Added by {transaction.recorder.full_name}
-                      </p>
-                    )}
-                    {/* On phones and tablets the other columns move in here */}
-                    <div className="xl:hidden mt-1 space-y-1 text-[13px] text-ink-soft">
-                      <p>{formatDate(transaction.transaction_date)}</p>
-                      <p>
-                        {[
-                          transaction.categories?.name,
-                          transaction.incharges?.name,
-                          transaction.payment_method,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </p>
-                      <TypeBadge type={transaction.type} />
-                    </div>
-                  </td>
-                  <td className="hidden xl:table-cell">
-                    <TypeBadge type={transaction.type} />
-                  </td>
-                  <td className="hidden xl:table-cell">
-                    {transaction.categories?.name || "–"}
-                  </td>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {transaction.incharges?.name || "–"}
-                  </td>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {transaction.payment_method || "–"}
-                  </td>
-                  <td className="num font-semibold">
-                    {formatPeso(transaction.amount)}
-                  </td>
+        {/* Phones and tablets */}
+        {transactions.length > 0 && (
+          <div className="xl:hidden p-5">
+            <TransactionList
+              transactions={transactions}
+              onOpen={setViewing}
+            />
+          </div>
+        )}
+
+        {/* Computers */}
+        {transactions.length > 0 && (
+          <div className="hidden xl:block">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Transaction</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Incharge</th>
+                  <th>Payment</th>
+                  <th className="num">Amount</th>
                   {canEdit && (
-                    <td>
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(transaction)}
-                          className="icon-btn"
-                          aria-label="Edit transaction"
-                          title="Edit"
-                        >
-                          <Icon name="edit" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(transaction)}
-                          className="icon-btn icon-btn-danger"
-                          aria-label="Delete transaction"
-                          title="Delete"
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </div>
-                    </td>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   )}
                 </tr>
-              ))}
-
-              {loaded && transactions.length === 0 && (
-                <EmptyRow colSpan={8}>
-                  No transactions found. Try different filters, or empty the year
-                  to see all years.
-                </EmptyRow>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {transactions.map((transaction) => (
+                  <tr key={transaction.id}>
+                    <td>
+                      <div className="flex items-center gap-3.5 min-w-52">
+                        <CategoryTile
+                          type={transaction.type}
+                          category={transaction.categories?.name}
+                        />
+                        <div>
+                          <p className="font-medium wrap-anywhere">
+                            {transaction.description || "No description"}
+                          </p>
+                          <TransactionNotes transaction={transaction} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {formatDate(transaction.transaction_date)}
+                    </td>
+                    <td>{transaction.categories?.name || "–"}</td>
+                    <td>{transaction.incharges?.name || "–"}</td>
+                    <td>{transaction.payment_method || "–"}</td>
+                    <td className="num">
+                      <SignedAmount
+                        type={transaction.type}
+                        amount={transaction.amount}
+                      />
+                    </td>
+                    {canEdit && <td>{rowActions(transaction)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-line">
-          <p className="text-sm text-ink-soft">
+          <p role="status" className="text-sm text-ink-soft">
             Page {pagination.page} of {Math.max(pagination.totalPages, 1)},{" "}
             {pagination.total} total
           </p>
@@ -547,6 +660,15 @@ function Transactions({ canEdit, isAdmin }) {
         </div>
       </div>
 
+      {canEdit && <AddButton onClick={openNewForm} />}
+
+      <TransactionDetails
+        transaction={viewing}
+        onClose={() => setViewing(null)}
+        onEdit={canEdit ? editViewed : undefined}
+        onDelete={canEdit ? deleteViewed : undefined}
+      />
+
       <Modal
         open={formOpen}
         title={editingId ? "Edit transaction" : "Add transaction"}
@@ -568,6 +690,7 @@ function Transactions({ canEdit, isAdmin }) {
 
             <Field label="Amount (₱)">
               <input
+                ref={amountInput}
                 type="number"
                 name="amount"
                 step="0.01"
@@ -660,15 +783,40 @@ function Transactions({ canEdit, isAdmin }) {
 
           <FormError>{formError}</FormError>
 
-          <div className="flex justify-end gap-3 mt-6">
+          <p
+            role="status"
+            className={
+              added.count > 0
+                ? "mt-4 rounded-[10px] bg-brand-soft px-4 py-3 text-sm text-brand-ink"
+                : "sr-only"
+            }
+          >
+            {added.count > 0 && `${added.count} added. Last: ${added.last}`}
+          </p>
+
+          <div className="flex flex-col sm:flex-row sm:justify-end gap-3 mt-6">
             <button
               type="button"
               onClick={closeForm}
               className="btn btn-secondary"
             >
-              Cancel
+              {added.count > 0 ? "Done" : "Cancel"}
             </button>
-            <button type="submit" className="btn btn-primary">
+            {!editingId && (
+              <button
+                type="button"
+                onClick={handleAddAnother}
+                disabled={saving}
+                className="btn btn-secondary"
+              >
+                Save and add another
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary"
+            >
               {editingId ? "Save changes" : "Add transaction"}
             </button>
           </div>

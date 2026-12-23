@@ -57,7 +57,7 @@ function App() {
       >
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={<Dashboard name={name} canEdit={canEdit} />} />
           <Route path="/transactions" element={<Transactions canEdit={canEdit} isAdmin={isAdmin} />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/categories" element={<Categories canEdit={canEdit} />} />

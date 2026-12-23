@@ -1,6 +1,11 @@
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import churchLogo from "../assets/church-logo.png";
 import { splitIntoPages } from "./pageBreaks";
+
+const CHURCH_NAME = "Jesus Saves Ministries - Madapdap Outreach";
+// Half the size of the image file, which keeps it sharp in the PDF.
+const LOGO_SIZE = 72;
 
 const REPORT_WIDTH = 900;
 const PAGE_MARGIN = 48;
@@ -8,10 +13,33 @@ const PAGE_MARGIN = 48;
 const SEARCH_ABOVE = 6;
 const SEARCH_BELOW = 18;
 
+// The logo and church name at the top of every PDF.
+const createLetterhead = () => {
+  const logo = document.createElement("img");
+  logo.src = churchLogo;
+  logo.width = LOGO_SIZE;
+  logo.height = LOGO_SIZE;
+  logo.style.margin = "0 auto";
+
+  const name = document.createElement("p");
+  name.textContent = CHURCH_NAME;
+  Object.assign(name.style, {
+    margin: "2px 0 14px",
+    fontSize: "15px",
+    fontWeight: "600",
+    textAlign: "center",
+  });
+
+  const letterhead = document.createElement("div");
+  letterhead.append(logo, name);
+  return letterhead;
+};
+
 // Copies the report off screen in plain black on white, whatever the theme. Only
 // chart parts marked with data-print-color keep a colour.
 const createPrintCopy = (element) => {
   const copy = element.cloneNode(true);
+  copy.prepend(createLetterhead());
   Object.assign(copy.style, {
     backgroundColor: "#ffffff",
     color: "#000000",

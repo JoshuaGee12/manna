@@ -22,14 +22,34 @@ const WITH_DETAILS = `
 
 const isValidYear = (year) => !year || /^\d{4}$/.test(year);
 
-const filterTransactions = (query, { type, month, year, search }) => {
+const isValidDate = (date) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
+
+// Says what is wrong with the filters, or nothing when they are fine.
+const findFilterProblem = ({ year, from, to }) => {
+  if (!isValidYear(year)) return "Enter a year like 2026.";
+  if ((from || to) && !(isValidDate(from) && isValidDate(to))) {
+    return "Enter dates like 2026-12-05.";
+  }
+  return null;
+};
+
+// from and to are dates, both included. They are used instead of month and year.
+const filterTransactions = (
+  query,
+  { type, month, year, from, to, search },
+) => {
   let filtered = query;
 
   if (type && type !== "all") {
     filtered = filtered.eq("type", type);
   }
 
-  if (year) {
+  if (from) {
+    filtered = filtered
+      .gte("transaction_date", from)
+      .lte("transaction_date", to);
+  } else if (year) {
     const startDate = `${year}-${month || "01"}-01`;
     const endDate = month
       ? `${year}-${month}-${getLastDayOfMonth(year, month)}`
@@ -50,8 +70,9 @@ const filterTransactions = (query, { type, month, year, search }) => {
 const getTransactions = async (req, res) => {
   const { page = 1, limit = 10 } = req.query;
 
-  if (!isValidYear(req.query.year)) {
-    return res.status(400).json({ message: "Enter a year like 2026." });
+  const problem = findFilterProblem(req.query);
+  if (problem) {
+    return res.status(400).json({ message: problem });
   }
 
   const pageNumber = Number(page);
@@ -86,8 +107,9 @@ const getTransactions = async (req, res) => {
 
 // Every matching transaction, oldest first, for the Excel file.
 const exportTransactions = async (req, res) => {
-  if (!isValidYear(req.query.year)) {
-    return res.status(400).json({ message: "Enter a year like 2026." });
+  const problem = findFilterProblem(req.query);
+  if (problem) {
+    return res.status(400).json({ message: problem });
   }
 
   const { data, error } = await readAll(() =>

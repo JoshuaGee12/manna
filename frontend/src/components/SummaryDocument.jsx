@@ -27,7 +27,7 @@ function PrintChart({ months }) {
         {months.map((item) => (
           <div
             key={item.month}
-            className="flex flex-1 h-44 items-end justify-center gap-0.5"
+            className="flex flex-1 h-36 items-end justify-center gap-0.5"
           >
             {SERIES.map(({ key, color }) => (
               <div
@@ -126,7 +126,8 @@ function SummaryDocument({ id, period, report }) {
         {months && (
           <>
             <PrintChart months={months} />
-            <table className="table mt-8">
+            {/* The space goes below, because html2canvas draws text low. */}
+            <table className="table mt-6 [&_td]:pt-0.5 [&_td]:pb-2.5">
               <thead>
                 <tr>
                   <th>Month</th>

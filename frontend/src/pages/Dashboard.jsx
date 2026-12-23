@@ -1,130 +1,186 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
+import AddButton from "../components/AddButton";
+import BudgetMeter from "../components/BudgetMeter";
+import HeroPanel from "../components/HeroPanel";
+import Icon from "../components/Icon";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
-import { EmptyRow, PageHeader, Stat, TypeBadge } from "../components/ui";
-import { currentYear, formatDate, formatPeso } from "../lib/format";
+import { TransactionList } from "../components/TransactionParts";
+import { PageHeader } from "../components/ui";
+import {
+  MONTHS,
+  currentMonth,
+  currentYear,
+  formatDay,
+  formatPeso,
+} from "../lib/format";
 
-function Dashboard() {
-  const [summary, setSummary] = useState(null);
-  const [chartData, setChartData] = useState([]);
-  const [recent, setRecent] = useState(null);
+const BUDGETS_SHOWN = 3;
 
-  const fetchDashboard = async () => {
-    try {
-      const [summaryRes, chartRes, recentRes] = await Promise.all([
-        axios.get("/api/reports/dashboard"),
-        axios.get("/api/reports/dashboard-chart"),
-        axios.get("/api/transactions", {
-          params: { page: 1, limit: 5 },
-        }),
-      ]);
+const greeting = (hour) => {
+  if (hour < 12) return "Good morning";
+  return hour < 18 ? "Good afternoon" : "Good evening";
+};
 
-      setSummary(summaryRes.data);
-      setChartData(chartRes.data);
-      setRecent(recentRes.data.data);
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to load the dashboard. Is the backend running?");
-    }
-  };
+const compareMonths = ({ thisMonth, lastMonth }, lastMonthName) => {
+  if (lastMonth.transactions === 0) return `No records in ${lastMonthName}`;
+  // Whole centavos, so tiny rounding differences do not show.
+  const change = Math.round((thisMonth.balance - lastMonth.balance) * 100) / 100;
+  if (change === 0) return `Same as ${lastMonthName}`;
+  return `${formatPeso(Math.abs(change))} ${change > 0 ? "more" : "less"} than ${lastMonthName}`;
+};
 
-  useEffect(() => {
-    fetchDashboard();
-  }, []);
+function CardHeader({ title, to, link }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 mb-4">
+      <h2 className="font-semibold">{title}</h2>
+      <Link
+        to={to}
+        className="text-sm font-semibold text-brand-ink hover:underline"
+      >
+        {link}
+      </Link>
+    </div>
+  );
+}
 
+function MonthPanel({ summary }) {
+  const month = Number(currentMonth());
+  const lastMonthName = MONTHS[(month + 10) % 12];
   const peso = (value) => (summary ? formatPeso(value) : "–");
 
   return (
-    <div>
-      <PageHeader
-        title="Dashboard"
-        description="Totals across all recorded transactions"
-      />
+    <HeroPanel
+      title={`${MONTHS[month - 1]} balance`}
+      value={peso(summary?.thisMonth.balance)}
+      note={summary ? compareMonths(summary, lastMonthName) : ""}
+      stats={[
+        { label: "Income", value: peso(summary?.thisMonth.income) },
+        { label: "Expenses", value: peso(summary?.thisMonth.expenses) },
+        { label: "Total funds", value: peso(summary?.balance) },
+      ]}
+    />
+  );
+}
 
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
-        <div className="rounded-[14px] bg-brand text-white p-5">
-          <p className="text-sm">Current balance</p>
-          <p className="mt-2 text-4xl font-semibold tracking-tight">
-            {peso(summary?.balance)}
-          </p>
-        </div>
-        <Stat
-          label="Total income"
-          value={peso(summary?.totalIncome)}
-          dot="bg-income"
-        />
-        <Stat
-          label="Total expenses"
-          value={peso(summary?.totalExpenses)}
-          dot="bg-expense"
-        />
-        <Stat label="Transactions" value={summary?.totalTransactions ?? "–"} />
+function BudgetsCard({ budgets, canEdit }) {
+  const watched = budgets
+    ?.filter(({ limit }) => limit !== null)
+    .sort((a, b) => b.spent / b.limit - a.spent / a.limit)
+    .slice(0, BUDGETS_SHOWN);
+
+  return (
+    <section className="card p-6">
+      <CardHeader title="Budgets to watch" to="/budgets" link="See all" />
+      {watched?.length === 0 && (
+        <p className="py-6 text-sm text-ink-soft">
+          No spending limits yet.
+          {canEdit && " Open Budgets to set the first one."}
+        </p>
+      )}
+      <div className="space-y-5">
+        {watched?.map((budget) => (
+          <BudgetMeter key={budget.category_id} budget={budget} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LatestTransactions({ transactions }) {
+  return (
+    <section className="card p-6">
+      <CardHeader
+        title="Latest transactions"
+        to="/transactions"
+        link="View all"
+      />
+      {transactions?.length === 0 && (
+        <p className="py-6 text-sm text-ink-soft">No transactions yet.</p>
+      )}
+      <TransactionList transactions={transactions || []} />
+    </section>
+  );
+}
+
+function Dashboard({ name, canEdit }) {
+  const [summary, setSummary] = useState(null);
+  const [chartData, setChartData] = useState([]);
+  const [recent, setRecent] = useState(null);
+  const [budgets, setBudgets] = useState(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    const year = currentYear();
+    const month = currentMonth();
+    const load = (path, params, onData) =>
+      axios
+        .get(`/api/${path}`, { params })
+        .then((res) => active && onData(res.data));
+
+    Promise.all([
+      load("reports/dashboard", { year, month }, setSummary),
+      load("reports/dashboard-chart", { year }, setChartData),
+      load("transactions", { page: 1, limit: 5 }, (res) => setRecent(res.data)),
+      load("budgets", { year, month }, setBudgets),
+    ]).catch((error) => {
+      console.error(error);
+      if (active) toast.error("Some of the dashboard could not be loaded.");
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const now = new Date();
+  // Accounts without a name use their email, which makes a poor greeting.
+  const firstName = name && !name.includes("@") ? name.split(" ")[0] : "";
+  const addTransaction = () =>
+    navigate("/transactions", { state: { add: true } });
+
+  return (
+    <div className="pb-16 lg:pb-0">
+      <PageHeader
+        title={[greeting(now.getHours()), firstName].filter(Boolean).join(", ")}
+        description={formatDay(now)}
+      >
+        {canEdit && (
+          <button
+            type="button"
+            onClick={addTransaction}
+            className="btn btn-primary hidden lg:inline-flex"
+          >
+            <Icon name="plus" />
+            Add transaction
+          </button>
+        )}
+      </PageHeader>
+
+      <div className="grid gap-4 lg:grid-cols-[1.75fr_1fr]">
+        <MonthPanel summary={summary} />
+        <BudgetsCard budgets={budgets} canEdit={canEdit} />
       </div>
 
-      <section className="card p-5 mt-4">
-        <div className="flex items-center justify-between gap-4 mb-3">
-          <h2 className="font-semibold">
-            Income and expenses, {currentYear()}
-          </h2>
-          <Link
+      <div className="grid gap-4 mt-4 xl:grid-cols-2">
+        <section className="card p-6 flex flex-col">
+          <CardHeader
+            title={`Income and expenses, ${currentYear()}`}
             to="/reports"
-            className="text-sm font-semibold text-brand-ink hover:underline"
-          >
-            View reports
-          </Link>
-        </div>
-        <IncomeExpenseChart data={chartData} />
-      </section>
+            link="View reports"
+          />
+          <IncomeExpenseChart
+            data={chartData}
+            highlight={Number(currentMonth())}
+          />
+        </section>
+        <LatestTransactions transactions={recent} />
+      </div>
 
-      <section className="card mt-4">
-        <div className="flex items-center justify-between gap-4 px-5 pt-5 pb-2">
-          <h2 className="font-semibold">Latest transactions</h2>
-          <Link
-            to="/transactions"
-            className="text-sm font-semibold text-brand-ink hover:underline"
-          >
-            View all
-          </Link>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th className="hidden sm:table-cell">Type</th>
-                <th className="num">Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recent?.map((item) => (
-                <tr key={item.id}>
-                  <td className="whitespace-nowrap">
-                    {formatDate(item.transaction_date)}
-                  </td>
-                  <td>
-                    {item.description || item.categories?.name || "–"}
-                    <div className="sm:hidden mt-1">
-                      <TypeBadge type={item.type} />
-                    </div>
-                  </td>
-                  <td className="hidden sm:table-cell">
-                    <TypeBadge type={item.type} />
-                  </td>
-                  <td className="num font-semibold">
-                    {formatPeso(item.amount)}
-                  </td>
-                </tr>
-              ))}
-              {recent?.length === 0 && (
-                <EmptyRow colSpan={4}>No transactions yet.</EmptyRow>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      {canEdit && <AddButton onClick={addTransaction} />}
     </div>
   );
 }

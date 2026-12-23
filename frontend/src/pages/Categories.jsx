@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Icon from "../components/Icon";
+import { CategoryTile } from "../components/TransactionParts";
 import {
   ConfirmDelete,
-  EmptyRow,
   Field,
   PageHeader,
-  TypeBadge,
 } from "../components/ui";
+
+const GROUPS = [
+  { type: "income", title: "Income" },
+  { type: "expense", title: "Expenses" },
+];
 
 function Categories({ canEdit }) {
   const [categories, setCategories] = useState([]);
@@ -119,49 +123,47 @@ function Categories({ canEdit }) {
         </form>
       )}
 
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Type</th>
-              {canEdit && (
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {categories.map((category) => (
-              <tr key={category.id}>
-                <td className="font-medium">{category.name}</td>
-                <td>
-                  <TypeBadge type={category.type} />
-                </td>
-                {canEdit && (
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(category)}
-                      className="icon-btn icon-btn-danger"
-                      aria-label={`Delete ${category.name}`}
-                      title="Delete"
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </td>
+      {loaded && (
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          {GROUPS.map(({ type, title }) => {
+            const items = categories.filter((item) => item.type === type);
+            return (
+              <section key={type} className="card p-5">
+                <h2 className="font-semibold mb-2">{title}</h2>
+                {items.length === 0 && (
+                  <p className="py-4 text-sm text-ink-soft">
+                    None yet. {canEdit && "Add the first one above."}
+                  </p>
                 )}
-              </tr>
-            ))}
-            {loaded && categories.length === 0 && (
-              <EmptyRow colSpan={3}>
-                No categories yet. {canEdit && "Add the first one above."}
-              </EmptyRow>
-            )}
-          </tbody>
-        </table>
-      </div>
+                <ul className="divide-y divide-line">
+                  {items.map((category) => (
+                    <li
+                      key={category.id}
+                      className="flex items-center gap-3.5 py-2.5"
+                    >
+                      <CategoryTile type={type} category={category.name} />
+                      <span className="flex-1 min-w-0 font-medium wrap-anywhere">
+                        {category.name}
+                      </span>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(category)}
+                          className="icon-btn icon-btn-danger"
+                          aria-label={`Delete ${category.name}`}
+                          title="Delete"
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
 
       <ConfirmDelete
         open={Boolean(deleting)}
