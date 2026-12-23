@@ -10,6 +10,7 @@ const NAV = [
   { to: "/transactions", label: "Transactions", icon: "transactions" },
   { to: "/reports", label: "Reports", icon: "reports" },
   { to: "/budgets", label: "Budgets", icon: "budgets" },
+  { to: "/loans", label: "Member loans", icon: "loans" },
   { to: "/categories", label: "Categories", icon: "categories" },
   { to: "/incharges", label: "Incharges", icon: "incharges" },
 ];

@@ -17,6 +17,7 @@ import {
   FormError,
   Modal,
   PageHeader,
+  PaymentMethodSelect,
 } from "../components/ui";
 import {
   MONTH_OPTIONS,
@@ -757,17 +758,11 @@ function Transactions({ canEdit, isAdmin }) {
             </Field>
 
             <Field label="Payment method">
-              <select
+              <PaymentMethodSelect
                 name="payment_method"
                 value={formData.payment_method}
                 onChange={handleChange}
-                className="input"
-              >
-                <option value="Cash">Cash</option>
-                <option value="GCash">GCash</option>
-                <option value="Bank Transfer">Bank Transfer</option>
-                <option value="Check">Check</option>
-              </select>
+              />
             </Field>
 
             <Field label="Reference no." optional className="sm:col-span-2">

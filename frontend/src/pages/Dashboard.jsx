@@ -60,6 +60,13 @@ function MonthPanel({ summary }) {
         { label: "Income", value: peso(summary?.thisMonth.income) },
         { label: "Expenses", value: peso(summary?.thisMonth.expenses) },
         { label: "Total funds", value: peso(summary?.balance) },
+        // Only while members owe something, when cash differs from the total.
+        ...(summary?.onLoan > 0
+          ? [
+              { label: "Out on loan", value: peso(summary.onLoan) },
+              { label: "Cash on hand", value: peso(summary.cashOnHand) },
+            ]
+          : []),
       ]}
     />
   );

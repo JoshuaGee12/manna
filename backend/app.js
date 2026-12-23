@@ -6,6 +6,7 @@ const transactionRoutes = require("./routes/transactionRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const supabase = require("./config/supabase");
 const inchargeRoutes = require("./routes/inchargeRoutes");
+const loanRoutes = require("./routes/loanRoutes");
 const authRoutes = require("./routes/authRoutes");
 const accountRoutes = require("./routes/accountRoutes");
 const { getActivity } = require("./controllers/activityController");
@@ -69,5 +70,6 @@ app.use("/api/categories", categoryRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/incharges", inchargeRoutes);
+app.use("/api/loans", loanRoutes);
 
 module.exports = app;

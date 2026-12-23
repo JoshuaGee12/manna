@@ -9,6 +9,7 @@ import MainLayout from "./layouts/MainLayout";
 import Categories from "./pages/Categories";
 import Incharges from "./pages/Incharges";
 import Budgets from "./pages/Budgets";
+import Loans from "./pages/Loans";
 import Trash from "./pages/Trash";
 import Accounts from "./pages/Accounts";
 import Activity from "./pages/Activity";
@@ -62,6 +63,7 @@ function App() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/categories" element={<Categories canEdit={canEdit} />} />
           <Route path="/incharges" element={<Incharges canEdit={canEdit} />} />
+          <Route path="/loans" element={<Loans canEdit={canEdit} isAdmin={isAdmin} />} />
           <Route path="/budgets" element={<Budgets canEdit={canEdit} />} />
           {isAdmin && (
             <>

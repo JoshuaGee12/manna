@@ -16,9 +16,11 @@ const TABLES = [
   "activity_log",
   "trash",
   "budgets",
+  "loans",
+  "loan_payments",
 ];
 // Added by the files in migrations, so an older database may not have them.
-const NEWER_TABLES = ["activity_log", "trash", "budgets"];
+const NEWER_TABLES = ["activity_log", "trash", "budgets", "loans", "loan_payments"];
 const PAGE_SIZE = 500;
 
 const readTable = async (table) => {

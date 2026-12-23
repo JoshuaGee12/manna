@@ -1,4 +1,5 @@
 import { formatPeso } from "../lib/format";
+import Meter from "./Meter";
 
 function BudgetMeter({ budget }) {
   const { name, limit, spent } = budget;
@@ -19,19 +20,8 @@ function BudgetMeter({ budget }) {
       </div>
       {hasLimit && (
         <>
-          <div
-            role="meter"
-            aria-label={`${name} budget used`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.min(percent, 100)}
-            aria-valuetext={`${percent}%`}
-            className="mt-2 h-2 rounded-full bg-track overflow-hidden"
-          >
-            <div
-              className={`h-full rounded-full ${over ? "bg-danger" : "bg-income"}`}
-              style={{ width: `${Math.min(percent, 100)}%` }}
-            />
+          <div className="mt-2">
+            <Meter label={`${name} budget used`} percent={percent} over={over} />
           </div>
           <p
             className={`mt-1.5 text-[13px] ${over ? "font-semibold text-danger-ink" : "text-ink-soft"}`}

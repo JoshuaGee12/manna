@@ -29,6 +29,17 @@ export function Field({ label, optional, className = "", children }) {
   );
 }
 
+export function PaymentMethodSelect(props) {
+  return (
+    <select className="input" {...props}>
+      <option value="Cash">Cash</option>
+      <option value="GCash">GCash</option>
+      <option value="Bank Transfer">Bank Transfer</option>
+      <option value="Check">Check</option>
+    </select>
+  );
+}
+
 export function EmptyRow({ colSpan, children }) {
   return (
     <tr>
