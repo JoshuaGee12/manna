@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import Icon from "../components/Icon";
 import { FormError, PageHeader, Pager } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 import { formatDate, formatDateTime, formatPeso } from "../lib/format";
@@ -24,6 +25,25 @@ const describeDetails = ({ details, summary }) =>
         ? `${label}: ${formatValue(label, value.from)} → ${formatValue(label, value.to)}`
         : `${label}: ${formatValue(label, value)}`,
     );
+
+const ACTIONS = {
+  added: { icon: "plus", color: "bg-brand-soft text-brand-ink" },
+  restored: { icon: "restore", color: "bg-brand-soft text-brand-ink" },
+  changed: { icon: "edit", color: "bg-subtle text-ink-soft" },
+  deleted: { icon: "trash", color: "bg-danger-soft text-danger-ink" },
+  removed: { icon: "trash", color: "bg-danger-soft text-danger-ink" },
+};
+
+function ActionTile({ action }) {
+  const { icon, color } = ACTIONS[action] || ACTIONS.changed;
+  return (
+    <span
+      className={`grid place-items-center size-10 shrink-0 rounded-xl ${color}`}
+    >
+      <Icon name={icon} />
+    </span>
+  );
+}
 
 function Activity() {
   const [page, setPage] = useState(1);
@@ -67,27 +87,30 @@ function Activity() {
 
           <ul className="divide-y divide-line text-sm">
             {result.data.map((entry) => (
-              <li key={entry.id} className="px-5 py-3.5 wrap-anywhere">
-                <div className="flex flex-wrap justify-between gap-x-6 gap-y-0.5">
-                  <p>
-                    <span className="font-medium">{entry.user_name}</span>{" "}
-                    {entry.action} {entry.item_type}{" "}
-                    <span className="font-medium">
-                      {entry.summary || "with no description"}
-                    </span>
-                  </p>
-                  <time
-                    dateTime={entry.created_at}
-                    className="text-[13px] text-ink-soft whitespace-nowrap"
-                  >
-                    {formatDateTime(entry.created_at)}
-                  </time>
+              <li key={entry.id} className="flex gap-3.5 px-5 py-3.5 wrap-anywhere">
+                <ActionTile action={entry.action} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap justify-between gap-x-6 gap-y-0.5">
+                    <p>
+                      <span className="font-medium">{entry.user_name}</span>{" "}
+                      {entry.action} {entry.item_type}{" "}
+                      <span className="font-medium">
+                        {entry.summary || "with no description"}
+                      </span>
+                    </p>
+                    <time
+                      dateTime={entry.created_at}
+                      className="text-[13px] text-ink-soft whitespace-nowrap"
+                    >
+                      {formatDateTime(entry.created_at)}
+                    </time>
+                  </div>
+                  <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-ink-soft">
+                    {describeDetails(entry).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
                 </div>
-                <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] text-ink-soft">
-                  {describeDetails(entry).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ul>
               </li>
             ))}
           </ul>

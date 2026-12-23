@@ -4,11 +4,11 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
 import BudgetMeter from "../components/BudgetMeter";
+import HeroPanel from "../components/HeroPanel";
 import Icon from "../components/Icon";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
-import WheatField from "../components/WheatField";
+import { TransactionList } from "../components/TransactionParts";
 import { PageHeader } from "../components/ui";
-import { categoryIcon } from "../lib/categoryIcon";
 import {
   MONTHS,
   currentMonth,
@@ -32,14 +32,6 @@ const compareMonths = ({ thisMonth, lastMonth }, lastMonthName) => {
   return `${formatPeso(Math.abs(change))} ${change > 0 ? "more" : "less"} than ${lastMonthName}`;
 };
 
-const groupByDay = (transactions) =>
-  transactions.reduce((days, item) => {
-    const last = days.at(-1);
-    if (last?.date === item.transaction_date) last.items.push(item);
-    else days.push({ date: item.transaction_date, items: [item] });
-    return days;
-  }, []);
-
 function CardHeader({ title, to, link }) {
   return (
     <div className="flex items-baseline justify-between gap-4 mb-4">
@@ -60,35 +52,16 @@ function MonthPanel({ summary }) {
   const peso = (value) => (summary ? formatPeso(value) : "–");
 
   return (
-    <section className="relative overflow-hidden rounded-[18px] bg-deep text-white px-6 py-6 sm:px-8 sm:py-7 min-h-64 flex flex-col">
-      <WheatField
-        size="narrow"
-        className="wheat-fade absolute -bottom-3 -right-24 h-[88%] sm:-right-3 sm:h-[112%]"
-      />
-      <div className="relative">
-        <h2 className="text-deep-soft">{MONTHS[month - 1]} balance</h2>
-        <p className="mt-2 mb-2.5 text-4xl sm:text-5xl xl:text-6xl/none font-semibold tracking-tight tabular-nums">
-          {peso(summary?.thisMonth.balance)}
-        </p>
-        <p className="font-semibold text-gold min-h-6">
-          {summary && compareMonths(summary, lastMonthName)}
-        </p>
-      </div>
-      <dl className="relative mt-auto pt-7 flex flex-wrap gap-x-10 gap-y-3.5">
-        {[
-          ["Income", summary?.thisMonth.income],
-          ["Expenses", summary?.thisMonth.expenses],
-          ["Total funds", summary?.balance],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-[13px] text-deep-soft">{label}</dt>
-            <dd className="text-xl font-semibold tabular-nums">
-              {peso(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <HeroPanel
+      title={`${MONTHS[month - 1]} balance`}
+      value={peso(summary?.thisMonth.balance)}
+      note={summary ? compareMonths(summary, lastMonthName) : ""}
+      stats={[
+        { label: "Income", value: peso(summary?.thisMonth.income) },
+        { label: "Expenses", value: peso(summary?.thisMonth.expenses) },
+        { label: "Total funds", value: peso(summary?.balance) },
+      ]}
+    />
   );
 }
 
@@ -127,53 +100,7 @@ function LatestTransactions({ transactions }) {
       {transactions?.length === 0 && (
         <p className="py-6 text-sm text-ink-soft">No transactions yet.</p>
       )}
-      <div className="space-y-3">
-        {groupByDay(transactions || []).map(({ date, items }) => (
-          <div key={date}>
-            <h3 className="text-[13px] font-semibold text-ink-soft">
-              {formatDay(date)}
-            </h3>
-            <ul>
-              {items.map((item) => {
-                const isIncome = item.type === "income";
-                const category = item.categories?.name;
-                return (
-                  <li key={item.id} className="flex items-center gap-3.5 py-2">
-                    <span
-                      className={`grid place-items-center size-10 shrink-0 rounded-xl ${
-                        isIncome
-                          ? "bg-brand-soft text-brand-ink"
-                          : "bg-expense-soft text-expense-ink"
-                      }`}
-                    >
-                      <Icon name={categoryIcon(category)} size={20} />
-                    </span>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium wrap-anywhere">
-                        {item.description || category || "No description"}
-                      </p>
-                      <p className="text-[13px] text-ink-soft">
-                        {[item.description && category, item.payment_method]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </p>
-                    </div>
-                    <p
-                      className={`font-semibold tabular-nums whitespace-nowrap ${
-                        isIncome ? "text-brand-ink" : "text-expense-ink"
-                      }`}
-                    >
-                      <span className="sr-only">{item.type} </span>
-                      {isIncome ? "+" : "−"}
-                      {formatPeso(item.amount)}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <TransactionList transactions={transactions || []} />
     </section>
   );
 }

@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import HeroPanel from "../components/HeroPanel";
 import Icon from "../components/Icon";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
 import SummaryDocument from "../components/SummaryDocument";
-import { Field, PageHeader, Stat } from "../components/ui";
+import { CategoryTile } from "../components/TransactionParts";
+import { Field, PageHeader } from "../components/ui";
 import {
   MONTHS,
   MONTH_OPTIONS,
@@ -26,26 +28,21 @@ const periodLabel = ({ month, year }) =>
     ? `January - December ${year}`
     : `${MONTHS[Number(month) - 1]} ${year}`;
 
-function SummaryStats({ report }) {
+function ReportPanel({ title, report }) {
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <Stat
-        label="Income"
-        value={formatPeso(report.totalIncome)}
-        dot="bg-income"
-      />
-      <Stat
-        label="Expenses"
-        value={formatPeso(report.totalExpenses)}
-        dot="bg-expense"
-      />
-      <Stat label="Balance" value={formatPeso(report.balance)} />
-      <Stat label="Transactions" value={report.totalTransactions} />
-    </div>
+    <HeroPanel
+      title={title}
+      value={formatPeso(report.balance)}
+      stats={[
+        { label: "Income", value: formatPeso(report.totalIncome) },
+        { label: "Expenses", value: formatPeso(report.totalExpenses) },
+        { label: "Transactions", value: report.totalTransactions },
+      ]}
+    />
   );
 }
 
-function CategoryTotals({ title, categories }) {
+function CategoryTotals({ title, type, categories }) {
   return (
     <section className="card p-5">
       <h3 className="font-semibold mb-2">{title}</h3>
@@ -54,8 +51,9 @@ function CategoryTotals({ title, categories }) {
       ) : (
         <ul className="divide-y divide-line text-sm">
           {categories.map(({ category, total }) => (
-            <li key={category} className="flex justify-between gap-4 py-2.5">
-              <span className="min-w-0 wrap-anywhere">{category}</span>
+            <li key={category} className="flex items-center gap-3.5 py-2.5">
+              <CategoryTile type={type} category={category} />
+              <span className="flex-1 min-w-0 wrap-anywhere">{category}</span>
               <span className="font-semibold tabular-nums">
                 {formatPeso(total)}
               </span>
@@ -285,14 +283,16 @@ function Reports() {
               `${monthlyReport.year}-${monthlyReport.month}`,
             )}
           </div>
-          <SummaryStats report={monthlyReport} />
+          <ReportPanel title="Balance" report={monthlyReport} />
           <div className="grid items-start gap-4 mt-4 lg:grid-cols-2">
             <CategoryTotals
               title="Income by category"
+              type="income"
               categories={monthlyReport.incomeByCategory}
             />
             <CategoryTotals
               title="Expenses by category"
+              type="expense"
               categories={monthlyReport.expensesByCategory}
             />
           </div>
@@ -310,7 +310,7 @@ function Reports() {
             <h2 className="font-semibold">Year {yearlyReport.year}</h2>
             {pdfButton("yearly-report", yearlyReport.year)}
           </div>
-          <SummaryStats report={yearlyReport} />
+          <ReportPanel title="Balance" report={yearlyReport} />
           <SummaryDocument
             id="yearly-report"
             period={`Year ${yearlyReport.year}`}

@@ -5,13 +5,17 @@ import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
 import Icon from "../components/Icon";
 import {
+  CategoryTile,
+  SignedAmount,
+  TransactionList,
+  TransactionNotes,
+} from "../components/TransactionParts";
+import {
   ConfirmDelete,
-  EmptyRow,
   Field,
   FormError,
   Modal,
   PageHeader,
-  TypeBadge,
 } from "../components/ui";
 import {
   MONTH_OPTIONS,
@@ -303,6 +307,29 @@ function Transactions({ canEdit, isAdmin }) {
     fetchTransactions(1, { limit: Number(e.target.value) });
   };
 
+  const rowActions = (transaction) => (
+    <div className="flex justify-end">
+      <button
+        type="button"
+        onClick={() => handleEdit(transaction)}
+        className="icon-btn"
+        aria-label="Edit transaction"
+        title="Edit"
+      >
+        <Icon name="edit" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setDeleting(transaction)}
+        className="icon-btn icon-btn-danger"
+        aria-label="Delete transaction"
+        title="Delete"
+      >
+        <Icon name="trash" />
+      </button>
+    </div>
+  );
+
   return (
     <div className="pb-16 lg:pb-0">
       <PageHeader
@@ -412,111 +439,79 @@ function Transactions({ canEdit, isAdmin }) {
       </form>
 
       <div className="card">
-        <div className="overflow-x-auto">
-          <table className="table">
-            <thead>
-              <tr>
-                <th className="hidden xl:table-cell">Date</th>
-                <th>Description</th>
-                <th className="hidden xl:table-cell">Type</th>
-                <th className="hidden xl:table-cell">Category</th>
-                <th className="hidden xl:table-cell">Incharge</th>
-                <th className="hidden xl:table-cell">Payment</th>
-                <th className="num">Amount</th>
-                {canEdit && (
-                  <th>
-                    <span className="sr-only">Actions</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
+        {loaded && transactions.length === 0 && (
+          <p className="px-5 py-10 text-center text-sm text-ink-soft">
+            No transactions found. Try different filters, or empty the year to
+            see all years.
+          </p>
+        )}
 
-            <tbody>
-              {transactions.map((transaction) => (
-                <tr key={transaction.id}>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {formatDate(transaction.transaction_date)}
-                  </td>
-                  <td className="xl:min-w-48">
-                    <p className="font-medium">
-                      {transaction.description || "No description"}
-                    </p>
-                    {transaction.reference_no && (
-                      <p className="text-[13px] text-ink-soft">
-                        Ref. {transaction.reference_no}
-                      </p>
-                    )}
-                    {transaction.recorder && (
-                      <p className="text-[13px] text-ink-soft">
-                        Added by {transaction.recorder.full_name}
-                      </p>
-                    )}
-                    {/* On phones and tablets the other columns move in here */}
-                    <div className="xl:hidden mt-1 space-y-1 text-[13px] text-ink-soft">
-                      <p>{formatDate(transaction.transaction_date)}</p>
-                      <p>
-                        {[
-                          transaction.categories?.name,
-                          transaction.incharges?.name,
-                          transaction.payment_method,
-                        ]
-                          .filter(Boolean)
-                          .join(", ")}
-                      </p>
-                      <TypeBadge type={transaction.type} />
-                    </div>
-                  </td>
-                  <td className="hidden xl:table-cell">
-                    <TypeBadge type={transaction.type} />
-                  </td>
-                  <td className="hidden xl:table-cell">
-                    {transaction.categories?.name || "–"}
-                  </td>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {transaction.incharges?.name || "–"}
-                  </td>
-                  <td className="hidden xl:table-cell whitespace-nowrap">
-                    {transaction.payment_method || "–"}
-                  </td>
-                  <td className="num font-semibold">
-                    {formatPeso(transaction.amount)}
-                  </td>
+        {/* Phones and tablets */}
+        {transactions.length > 0 && (
+          <div className="xl:hidden p-5">
+            <TransactionList
+              transactions={transactions}
+              detailed
+              renderActions={canEdit ? rowActions : undefined}
+            />
+          </div>
+        )}
+
+        {/* Computers */}
+        {transactions.length > 0 && (
+          <div className="hidden xl:block">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Transaction</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Incharge</th>
+                  <th>Payment</th>
+                  <th className="num">Amount</th>
                   {canEdit && (
-                    <td>
-                      <div className="flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(transaction)}
-                          className="icon-btn"
-                          aria-label="Edit transaction"
-                          title="Edit"
-                        >
-                          <Icon name="edit" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(transaction)}
-                          className="icon-btn icon-btn-danger"
-                          aria-label="Delete transaction"
-                          title="Delete"
-                        >
-                          <Icon name="trash" />
-                        </button>
-                      </div>
-                    </td>
+                    <th>
+                      <span className="sr-only">Actions</span>
+                    </th>
                   )}
                 </tr>
-              ))}
-
-              {loaded && transactions.length === 0 && (
-                <EmptyRow colSpan={8}>
-                  No transactions found. Try different filters, or empty the year
-                  to see all years.
-                </EmptyRow>
-              )}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {transactions.map((transaction) => (
+                  <tr key={transaction.id}>
+                    <td>
+                      <div className="flex items-center gap-3.5 min-w-52">
+                        <CategoryTile
+                          type={transaction.type}
+                          category={transaction.categories?.name}
+                        />
+                        <div>
+                          <p className="font-medium wrap-anywhere">
+                            {transaction.description || "No description"}
+                          </p>
+                          <TransactionNotes transaction={transaction} />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {formatDate(transaction.transaction_date)}
+                    </td>
+                    <td>{transaction.categories?.name || "–"}</td>
+                    <td>{transaction.incharges?.name || "–"}</td>
+                    <td>{transaction.payment_method || "–"}</td>
+                    <td className="num">
+                      <SignedAmount
+                        type={transaction.type}
+                        amount={transaction.amount}
+                      />
+                    </td>
+                    {canEdit && <td>{rowActions(transaction)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-line">
           <p className="text-sm text-ink-soft">

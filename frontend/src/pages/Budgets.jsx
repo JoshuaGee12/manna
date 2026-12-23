@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
 import BudgetMeter from "../components/BudgetMeter";
+import HeroPanel from "../components/HeroPanel";
 import Icon from "../components/Icon";
-import { Field, FormError, Modal, PageHeader, Stat } from "../components/ui";
+import { CategoryTile } from "../components/TransactionParts";
+import { Field, FormError, Modal, PageHeader } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 import {
   MONTH_OPTIONS,
@@ -17,6 +19,7 @@ const sum = (items, key) => items.reduce((total, item) => total + item[key], 0);
 function BudgetRow({ budget, canEdit, onEdit }) {
   return (
     <li className="flex items-center gap-4 px-5 py-4">
+      <CategoryTile type="expense" category={budget.name} />
       <div className="flex-1 min-w-0">
         <BudgetMeter budget={budget} />
       </div>
@@ -125,14 +128,15 @@ function Budgets({ canEdit }) {
       {budgets && !error && (
         <>
           {limited.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-3 mb-4">
-              <Stat label="Total limit" value={formatPeso(totalLimit)} />
-              <Stat label="Spent" value={formatPeso(totalSpent)} />
-              <Stat
-                label={left < 0 ? "Over the limit" : "Left"}
-                value={formatPeso(Math.abs(left))}
-              />
-            </div>
+            <HeroPanel
+              className="mb-4"
+              title={left < 0 ? "Over the limit" : "Left to spend"}
+              value={formatPeso(Math.abs(left))}
+              stats={[
+                { label: "Total limit", value: formatPeso(totalLimit) },
+                { label: "Spent", value: formatPeso(totalSpent) },
+              ]}
+            />
           )}
 
           <div className="card">

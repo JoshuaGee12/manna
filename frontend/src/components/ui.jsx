@@ -29,33 +29,6 @@ export function Field({ label, optional, className = "", children }) {
   );
 }
 
-export function Stat({ label, value, dot }) {
-  return (
-    <div className="card p-5">
-      <p className="flex items-center gap-2 text-sm text-ink-soft">
-        {dot && <span className={`size-2.5 rounded-full ${dot}`} />}
-        {label}
-      </p>
-      <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
-    </div>
-  );
-}
-
-export function TypeBadge({ type }) {
-  const style =
-    type === "income"
-      ? "bg-brand-soft text-brand-ink"
-      : "bg-expense-soft text-expense-ink";
-
-  return (
-    <span
-      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${style}`}
-    >
-      {type}
-    </span>
-  );
-}
-
 export function EmptyRow({ colSpan, children }) {
   return (
     <tr>

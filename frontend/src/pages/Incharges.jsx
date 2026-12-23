@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import {
   ConfirmDelete,
-  EmptyRow,
   Field,
   PageHeader,
 } from "../components/ui";
@@ -115,49 +115,39 @@ function Incharges({ canEdit }) {
         </form>
       )}
 
-      <div className="card overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Contact no.</th>
-              {canEdit && (
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
+      {loaded && (
+        <div className="card px-5 py-2">
+          {incharges.length === 0 && (
+            <p className="py-8 text-center text-sm text-ink-soft">
+              No incharges yet. {canEdit && "Add the first one above."}
+            </p>
+          )}
+          <ul className="divide-y divide-line">
             {incharges.map((person) => (
-              <tr key={person.id}>
-                <td className="font-medium">{person.name}</td>
-                <td>
-                  {person.contact_no || "–"}
-                </td>
+              <li key={person.id} className="flex items-center gap-3.5 py-3">
+                <Avatar name={person.name} />
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium wrap-anywhere">{person.name}</p>
+                  <p className="text-[13px] text-ink-soft">
+                    {person.contact_no || "No contact number"}
+                  </p>
+                </div>
                 {canEdit && (
-                  <td className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => setDeleting(person)}
-                      className="icon-btn icon-btn-danger"
-                      aria-label={`Delete ${person.name}`}
-                      title="Delete"
-                    >
-                      <Icon name="trash" />
-                    </button>
-                  </td>
+                  <button
+                    type="button"
+                    onClick={() => setDeleting(person)}
+                    className="icon-btn icon-btn-danger"
+                    aria-label={`Delete ${person.name}`}
+                    title="Delete"
+                  >
+                    <Icon name="trash" />
+                  </button>
                 )}
-              </tr>
+              </li>
             ))}
-            {loaded && incharges.length === 0 && (
-              <EmptyRow colSpan={3}>
-                No incharges yet. {canEdit && "Add the first one above."}
-              </EmptyRow>
-            )}
-          </tbody>
-        </table>
-      </div>
+          </ul>
+        </div>
+      )}
 
       <ConfirmDelete
         open={Boolean(deleting)}
