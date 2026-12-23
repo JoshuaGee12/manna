@@ -10,9 +10,9 @@ const {
 
 const router = express.Router();
 
-// Everyone can look, editors can record payments, and admins can do the rest.
+// Everyone can look, editors can add loans and payments, and only admins can delete.
 router.get("/", getLoans);
-router.post("/", requireAdmin, createLoan);
+router.post("/", createLoan);
 router.delete("/:id", requireAdmin, deleteLoan);
 router.post("/:id/payments", addPayment);
 router.delete("/:id/payments/:paymentId", requireAdmin, deletePayment);
