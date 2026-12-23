@@ -1,5 +1,10 @@
 const express = require("express");
-const { login, logout, getCurrentUser } = require("../controllers/authController");
+const {
+  login,
+  logout,
+  getCurrentUser,
+  changePassword,
+} = require("../controllers/authController");
 const {
   getLoginOptions,
   startGoogleLogin,
@@ -15,5 +20,6 @@ router.get("/options", getLoginOptions);
 router.get("/google", startGoogleLogin);
 router.get("/google/callback", finishGoogleLogin);
 router.get("/me", requireAuth, getCurrentUser);
+router.post("/password", requireAuth, changePassword);
 
 module.exports = router;

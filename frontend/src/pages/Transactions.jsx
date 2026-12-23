@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import Icon from "../components/Icon";
@@ -6,6 +7,7 @@ import {
   ConfirmDelete,
   EmptyRow,
   Field,
+  FormError,
   Modal,
   PageHeader,
   TypeBadge,
@@ -16,6 +18,8 @@ import {
   formatDate,
   formatPeso,
 } from "../lib/format";
+import { errorMessage } from "../lib/errors";
+import { downloadTransactionsXlsx } from "../lib/transactionsXlsx";
 
 const emptyFilters = () => ({
   type: "all",
@@ -24,7 +28,7 @@ const emptyFilters = () => ({
   search: "",
 });
 
-function Transactions() {
+function Transactions({ canEdit, isAdmin }) {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [incharges, setIncharges] = useState([]);
@@ -33,6 +37,7 @@ function Transactions() {
   const [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const [pagination, setPagination] = useState({
     page: 1,
@@ -212,14 +217,14 @@ function Transactions() {
     try {
       await axios.delete(`/api/transactions/${id}`);
 
-      toast.success("Transaction deleted successfully!");
+      toast.success("Transaction moved to the trash.");
 
       // Step back a page when its last row was just deleted.
       const wasLastRow = transactions.length === 1 && pagination.page > 1;
       fetchTransactions(pagination.page - (wasLastRow ? 1 : 0));
     } catch (error) {
       console.error(error);
-      toast.error("Failed to delete transaction!");
+      toast.error(errorMessage(error));
     }
   };
 
@@ -230,8 +235,8 @@ function Transactions() {
     });
   };
 
-  const applyFilters = (e) => {
-    e.preventDefault();
+  // Loads what the filters say and returns them.
+  const showFiltered = () => {
     // A month needs a year, so an empty year means the current one.
     const applied =
       filters.month && !filters.year
@@ -239,6 +244,37 @@ function Transactions() {
         : filters;
     setFilters(applied);
     fetchTransactions(1, { activeFilters: applied });
+    return applied;
+  };
+
+  const applyFilters = (e) => {
+    e.preventDefault();
+    showFiltered();
+  };
+
+  const handleExport = async () => {
+    setExporting(true);
+    // Refresh the list too, so it always matches the file.
+    const applied = showFiltered();
+
+    try {
+      const res = await axios.get("/api/transactions/export", {
+        params: applied,
+      });
+      if (res.data.length === 0) {
+        toast.info("There are no transactions to export.");
+        return;
+      }
+      const period = [applied.year || "all-years", applied.month]
+        .filter(Boolean)
+        .join("-");
+      downloadTransactionsXlsx(res.data, `manna-transactions-${period}.xlsx`);
+    } catch (error) {
+      console.error(error);
+      toast.error(errorMessage(error));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const clearFilters = () => {
@@ -262,10 +298,33 @@ function Transactions() {
         title="Transactions"
         description="Record and review income and expenses"
       >
-        <button type="button" onClick={openNewForm} className="btn btn-primary">
-          <Icon name="plus" />
-          Add transaction
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {isAdmin && (
+            <Link to="/trash" className="btn btn-secondary">
+              <Icon name="trash" />
+              Trash
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={handleExport}
+            disabled={exporting}
+            className="btn btn-secondary"
+          >
+            <Icon name="download" />
+            Export to Excel
+          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={openNewForm}
+              className="btn btn-primary"
+            >
+              <Icon name="plus" />
+              Add transaction
+            </button>
+          )}
+        </div>
       </PageHeader>
 
       <form
@@ -353,9 +412,11 @@ function Transactions() {
                 <th className="hidden xl:table-cell">Incharge</th>
                 <th className="hidden xl:table-cell">Payment</th>
                 <th className="num">Amount</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
+                {canEdit && (
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
 
@@ -372,6 +433,11 @@ function Transactions() {
                     {transaction.reference_no && (
                       <p className="text-[13px] text-ink-soft">
                         Ref. {transaction.reference_no}
+                      </p>
+                    )}
+                    {transaction.recorder && (
+                      <p className="text-[13px] text-ink-soft">
+                        Added by {transaction.recorder.full_name}
                       </p>
                     )}
                     {/* On phones and tablets the other columns move in here */}
@@ -404,28 +470,30 @@ function Transactions() {
                   <td className="num font-semibold">
                     {formatPeso(transaction.amount)}
                   </td>
-                  <td>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(transaction)}
-                        className="icon-btn"
-                        aria-label="Edit transaction"
-                        title="Edit"
-                      >
-                        <Icon name="edit" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleting(transaction)}
-                        className="icon-btn icon-btn-danger"
-                        aria-label="Delete transaction"
-                        title="Delete"
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </div>
-                  </td>
+                  {canEdit && (
+                    <td>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(transaction)}
+                          className="icon-btn"
+                          aria-label="Edit transaction"
+                          title="Edit"
+                        >
+                          <Icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(transaction)}
+                          className="icon-btn icon-btn-danger"
+                          aria-label="Delete transaction"
+                          title="Delete"
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
 
@@ -590,14 +658,7 @@ function Transactions() {
             </Field>
           </div>
 
-          {formError && (
-            <p
-              role="alert"
-              className="mt-4 rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-ink"
-            >
-              {formError}
-            </p>
-          )}
+          <FormError>{formError}</FormError>
 
           <div className="flex justify-end gap-3 mt-6">
             <button
@@ -619,7 +680,7 @@ function Transactions() {
         title="Delete transaction?"
         message={
           deleting
-            ? `${deleting.description || "This transaction"} (${formatPeso(deleting.amount)}, ${formatDate(deleting.transaction_date)}) will be permanently deleted.`
+            ? `${deleting.description || "This transaction"} (${formatPeso(deleting.amount)}, ${formatDate(deleting.transaction_date)}) will move to the trash. An admin can restore it.`
             : ""
         }
         onCancel={() => setDeleting(null)}

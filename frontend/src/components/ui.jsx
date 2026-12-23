@@ -66,6 +66,50 @@ export function EmptyRow({ colSpan, children }) {
   );
 }
 
+export function Pager({ page, totalPages, onChange }) {
+  const pages = Math.max(totalPages, 1);
+
+  return (
+    <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-line">
+      <p className="text-sm text-ink-soft">
+        Page {page} of {pages}
+      </p>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => onChange(page - 1)}
+          disabled={page <= 1}
+          className="btn btn-secondary"
+        >
+          <Icon name="left" size={16} />
+          Prev
+        </button>
+        <button
+          type="button"
+          onClick={() => onChange(page + 1)}
+          disabled={page >= pages}
+          className="btn btn-secondary"
+        >
+          Next
+          <Icon name="right" size={16} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function FormError({ children }) {
+  if (!children) return null;
+  return (
+    <p
+      role="alert"
+      className="mt-4 rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-ink"
+    >
+      {children}
+    </p>
+  );
+}
+
 export function Modal({ open, title, onClose, width, children }) {
   const ref = useRef(null);
   const titleId = useId();
@@ -102,7 +146,14 @@ export function Modal({ open, title, onClose, width, children }) {
   );
 }
 
-export function ConfirmDelete({ open, title, message, onCancel, onConfirm }) {
+export function ConfirmDelete({
+  open,
+  title,
+  message,
+  action = "Delete",
+  onCancel,
+  onConfirm,
+}) {
   return (
     <Modal open={open} title={title} onClose={onCancel} width="420px">
       <p className="text-sm text-ink-soft">{message}</p>
@@ -111,7 +162,7 @@ export function ConfirmDelete({ open, title, message, onCancel, onConfirm }) {
           Cancel
         </button>
         <button type="button" onClick={onConfirm} className="btn btn-danger">
-          Delete
+          {action}
         </button>
       </div>
     </Modal>

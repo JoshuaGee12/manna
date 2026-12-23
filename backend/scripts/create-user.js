@@ -1,22 +1,18 @@
-// Creates a Manna login, or resets the password of an existing one. Leave the
+// Creates a Manna login, or changes the name, role or password of an existing one. Leave the
 // password blank for someone who will only sign in with Google.
 // Run from the backend folder: npm run create-user
 const path = require("path");
 const readline = require("readline/promises");
 const { Writable } = require("stream");
 require("dotenv").config({ path: path.join(__dirname, "../.env"), quiet: true });
-const supabase = require("../config/supabase");
-
-const MIN_LENGTH = 10;
-
-const findUser = async (email) => {
-  for (let page = 1; ; page++) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw error;
-    const user = data.users.find((item) => item.email === email);
-    if (user || data.users.length < 200) return user;
-  }
-};
+const { ROLES } = require("../utils/roles");
+const {
+  MIN_PASSWORD,
+  checkEmail,
+  findByEmail,
+  grantAccess,
+  toAccount,
+} = require("../services/accounts");
 
 const main = async () => {
   if (!process.stdin.isTTY) throw new Error("Run this in a terminal window.");
@@ -40,10 +36,8 @@ const main = async () => {
   };
 
   try {
-    const email = (await prompt.question("Email: ")).trim().toLowerCase();
-    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("That is not a valid email.");
-
-    const existing = await findUser(email);
+    const email = checkEmail(await prompt.question("Email: "));
+    const existing = await findByEmail(email);
     if (existing) {
       const answer = await prompt.question(
         "This account already exists. Update it and allow it into Manna? (y/N) ",
@@ -51,34 +45,28 @@ const main = async () => {
       if (answer.trim().toLowerCase() !== "y") return console.log("Nothing changed.");
     }
 
+    const current = existing && toAccount(existing);
+    const name =
+      (await prompt.question(`Name${current?.name ? ` [${current.name}]` : ""}: `)).trim() ||
+      current?.name;
+
+    console.log("Roles: admin (everything), editor (change records), viewer (look only)");
+    const role = (await prompt.question("Role: ")).trim().toLowerCase();
+    if (!ROLES.includes(role)) throw new Error("Type admin, editor or viewer.");
+
     console.log(
       existing
         ? "Leave the password blank to keep the current one."
         : "Leave the password blank for Google sign-in only.",
     );
-    const password = await askHidden(`Password (at least ${MIN_LENGTH} characters, hidden): `);
-    if (password) {
-      if (password.length < MIN_LENGTH) {
-        throw new Error(`The password needs at least ${MIN_LENGTH} characters.`);
-      }
-      if ((await askHidden("Repeat password: ")) !== password) {
-        throw new Error("The passwords do not match.");
-      }
-    } else if (existing && !existing.email_confirmed_at) {
-      // A stranger may have signed up with this email and chosen its password.
-      throw new Error("This email was never confirmed, so set a new password for it.");
+    const password = await askHidden(
+      `Password (at least ${MIN_PASSWORD} characters, hidden): `,
+    );
+    if (password && (await askHidden("Repeat password: ")) !== password) {
+      throw new Error("The passwords do not match.");
     }
 
-    const details = {
-      ...(password && { password }),
-      email_confirm: true,
-      app_metadata: { ...existing?.app_metadata, manna_access: true },
-    };
-    const { error } = existing
-      ? await supabase.auth.admin.updateUserById(existing.id, details)
-      : await supabase.auth.admin.createUser({ email, ...details });
-    if (error) throw error;
-
+    await grantAccess({ email, name, role, password }, existing);
     console.log(existing ? "Account updated." : "Account created.", "You can sign in now.");
   } finally {
     prompt.close();

@@ -1,10 +1,38 @@
 const supabase = require("../config/supabase");
 const { getLastDayOfMonth } = require("../utils/date");
+const readAll = require("../utils/readAll");
+
+const groupByCategory = (items) => {
+  return items.reduce((acc, item) => {
+    const categoryName = item.categories?.name || "Uncategorized";
+
+    if (!acc[categoryName]) {
+      acc[categoryName] = {
+        category: categoryName,
+        total: 0,
+        transactions: [],
+      };
+    }
+
+    acc[categoryName].total += Number(item.amount);
+    acc[categoryName].transactions.push(item);
+
+    return acc;
+  }, {});
+};
+
+// Largest first, without the transactions themselves.
+const totalsByCategory = (items) =>
+  Object.values(groupByCategory(items))
+    .map(({ category, total }) => ({ category, total }))
+    .sort((a, b) => b.total - a.total);
 
 const getDashboardSummary = async (req, res) => {
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("type, amount, transaction_date");
+  const { data, error } = await readAll(() =>
+    supabase
+      .from("transactions")
+      .select("type, amount, transaction_date"),
+  );
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -33,11 +61,13 @@ const getMonthlyReport = async (req, res) => {
   const startDate = `${year}-${month}-01`;
   const endDate = `${year}-${month}-${getLastDayOfMonth(year, month)}`;
 
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("type, amount, transaction_date")
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate);
+  const { data, error } = await readAll(() =>
+    supabase
+      .from("transactions")
+      .select("type, amount, transaction_date, categories (name)")
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate),
+  );
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -58,6 +88,12 @@ const getMonthlyReport = async (req, res) => {
     totalExpenses,
     balance: totalIncome - totalExpenses,
     totalTransactions: data.length,
+    incomeByCategory: totalsByCategory(
+      data.filter((item) => item.type === "income"),
+    ),
+    expensesByCategory: totalsByCategory(
+      data.filter((item) => item.type === "expense"),
+    ),
   });
 };
 
@@ -67,11 +103,13 @@ const getYearlyReport = async (req, res) => {
   const startDate = `${year}-01-01`;
   const endDate = `${year}-12-31`;
 
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("type, amount, transaction_date")
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate);
+  const { data, error } = await readAll(() =>
+    supabase
+      .from("transactions")
+      .select("type, amount, transaction_date")
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate),
+  );
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -123,11 +161,13 @@ const getDashboardChart = async (req, res) => {
   const startDate = `${year}-01-01`;
   const endDate = `${year}-12-31`;
 
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("type, amount, transaction_date")
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate);
+  const { data, error } = await readAll(() =>
+    supabase
+      .from("transactions")
+      .select("type, amount, transaction_date")
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate),
+  );
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -187,30 +227,32 @@ const getDetailedInchargeReport = async (req, res) => {
     endDate = `${year}-12-31`;
   }
 
-  const { data, error } = await supabase
-    .from("transactions")
-    .select(
-      `
-      id,
-      type,
-      amount,
-      description,
-      transaction_date,
-      payment_method,
-      reference_no,
-      categories (
-        name,
-        type
-      ),
-      incharges (
-        name
+  const { data, error } = await readAll(() =>
+    supabase
+      .from("transactions")
+      .select(
+        `
+        id,
+        type,
+        amount,
+        description,
+        transaction_date,
+        payment_method,
+        reference_no,
+        categories (
+          name,
+          type
+        ),
+        incharges (
+          name
+        )
+      `,
       )
-    `,
-    )
-    .eq("incharge_id", incharge_id)
-    .gte("transaction_date", startDate)
-    .lte("transaction_date", endDate)
-    .order("transaction_date", { ascending: true });
+      .eq("incharge_id", incharge_id)
+      .gte("transaction_date", startDate)
+      .lte("transaction_date", endDate)
+      .order("transaction_date", { ascending: true }),
+  );
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -218,25 +260,6 @@ const getDetailedInchargeReport = async (req, res) => {
 
   const incomeTransactions = data.filter((item) => item.type === "income");
   const expenseTransactions = data.filter((item) => item.type === "expense");
-
-  const groupByCategory = (items) => {
-    return items.reduce((acc, item) => {
-      const categoryName = item.categories?.name || "Uncategorized";
-
-      if (!acc[categoryName]) {
-        acc[categoryName] = {
-          category: categoryName,
-          total: 0,
-          transactions: [],
-        };
-      }
-
-      acc[categoryName].total += Number(item.amount);
-      acc[categoryName].transactions.push(item);
-
-      return acc;
-    }, {});
-  };
 
   const incomeByCategory = Object.values(groupByCategory(incomeTransactions));
   const expensesByCategory = Object.values(

@@ -8,12 +8,20 @@ import Reports from "./pages/Reports";
 import MainLayout from "./layouts/MainLayout";
 import Categories from "./pages/Categories";
 import Incharges from "./pages/Incharges";
+import Budgets from "./pages/Budgets";
+import Trash from "./pages/Trash";
+import Accounts from "./pages/Accounts";
+import Activity from "./pages/Activity";
 import { LOADING, OFFLINE, SIGNED_OUT, useSession } from "./lib/session";
 import { useTheme } from "./lib/useTheme";
 
 function App() {
   const [theme, toggleTheme] = useTheme();
-  const { status, email, retry, signIn, signOut } = useSession();
+  const { status, email, name, role, retry, signIn, signOut } = useSession();
+
+  // The server checks the role too. This only hides what would be refused.
+  const isAdmin = role === "admin";
+  const canEdit = isAdmin || role === "editor";
 
   const handleSignOut = async () => {
     try {
@@ -43,15 +51,26 @@ function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         email={email}
+        name={name}
+        isAdmin={isAdmin}
         onSignOut={handleSignOut}
       >
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/transactions" element={<Transactions />} />
+          <Route path="/transactions" element={<Transactions canEdit={canEdit} isAdmin={isAdmin} />} />
           <Route path="/reports" element={<Reports />} />
-          <Route path="/categories" element={<Categories />} />
-          <Route path="/incharges" element={<Incharges />} />
+          <Route path="/categories" element={<Categories canEdit={canEdit} />} />
+          <Route path="/incharges" element={<Incharges canEdit={canEdit} />} />
+          <Route path="/budgets" element={<Budgets canEdit={canEdit} />} />
+          {isAdmin && (
+            <>
+              <Route path="/accounts" element={<Accounts email={email} />} />
+              <Route path="/activity" element={<Activity />} />
+              <Route path="/trash" element={<Trash />} />
+            </>
+          )}
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </MainLayout>
 

@@ -8,7 +8,8 @@ const PAGE_MARGIN = 48;
 const SEARCH_ABOVE = 6;
 const SEARCH_BELOW = 18;
 
-// Copies the report off screen in plain black on white, whatever the theme.
+// Copies the report off screen in plain black on white, whatever the theme. Only
+// chart parts marked with data-print-color keep a colour.
 const createPrintCopy = (element) => {
   const copy = element.cloneNode(true);
   Object.assign(copy.style, {
@@ -21,7 +22,8 @@ const createPrintCopy = (element) => {
   copy.querySelectorAll("*").forEach((el) => {
     Object.assign(el.style, {
       color: "#000000",
-      backgroundColor: "#ffffff",
+      // Text is drawn slightly low, so a white row would hide the one above it.
+      backgroundColor: el.dataset.printColor || "transparent",
       borderColor: "#000000",
       boxShadow: "none",
     });

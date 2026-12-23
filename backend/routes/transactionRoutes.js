@@ -2,6 +2,7 @@ const express = require("express");
 
 const {
   getTransactions,
+  exportTransactions,
   createTransaction,
   updateTransaction,
   deleteTransaction,
@@ -10,6 +11,7 @@ const {
 const router = express.Router();
 
 router.get("/", getTransactions);
+router.get("/export", exportTransactions);
 router.post("/", createTransaction);
 router.put("/:id", updateTransaction);
 router.delete("/:id", deleteTransaction);
