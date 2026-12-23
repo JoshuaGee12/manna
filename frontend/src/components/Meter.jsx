@@ -1,5 +1,5 @@
 // A bar that fills up. percent may go past 100.
-function Meter({ label, percent, over = false }) {
+function Meter({ label, percent, color = "bg-income" }) {
   const filled = Math.min(percent, 100);
 
   return (
@@ -13,7 +13,7 @@ function Meter({ label, percent, over = false }) {
       className="h-2 rounded-full bg-track overflow-hidden"
     >
       <div
-        className={`h-full rounded-full ${over ? "bg-danger" : "bg-income"}`}
+        className={`h-full rounded-full ${color}`}
         style={{ width: `${filled}%` }}
       />
     </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
@@ -64,7 +65,12 @@ function Loans({ canEdit, isAdmin }) {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState(FILTERS[0]);
   const [search, setSearch] = useState("");
-  const [formOpen, setFormOpen] = useState(false);
+  // The Dashboard's Loan button opens this page with the form ready.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [formOpen, setFormOpen] = useState(
+    canEdit && location.state?.add === true,
+  );
   const [viewingId, setViewingId] = useState(null);
   // What to delete: { loan } or { loan, payment }.
   const [deleting, setDeleting] = useState(null);
@@ -93,6 +99,11 @@ function Loans({ canEdit, isAdmin }) {
   useEffect(() => {
     loadLoans();
   }, [loadLoans]);
+
+  // Forget the request, so refreshing the page does not open the form again.
+  useEffect(() => {
+    if (location.state?.add) navigate(".", { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const handleAdded = () => {
     setFormOpen(false);

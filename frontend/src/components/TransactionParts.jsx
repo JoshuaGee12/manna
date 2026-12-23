@@ -42,7 +42,7 @@ const groupByDay = (transactions) =>
     return days;
   }, []);
 
-function TransactionRow({ item, showIncharge }) {
+function TransactionRow({ item }) {
   const category = item.categories?.name;
 
   return (
@@ -55,7 +55,7 @@ function TransactionRow({ item, showIncharge }) {
         <span className="block text-[13px] text-ink-soft">
           {[
             item.description && category,
-            showIncharge && item.incharges?.name,
+            item.incharges?.name,
             item.payment_method,
           ]
             .filter(Boolean)
@@ -67,8 +67,7 @@ function TransactionRow({ item, showIncharge }) {
   );
 }
 
-// Expects transactions sorted by date. With onOpen, each one can be tapped and
-// also shows its incharge.
+// Expects transactions sorted by date.
 export function TransactionList({ transactions, onOpen }) {
   return (
     <div className="space-y-3">
@@ -80,20 +79,14 @@ export function TransactionList({ transactions, onOpen }) {
           <ul>
             {items.map((item) => (
               <li key={item.id}>
-                {onOpen ? (
-                  <button
-                    type="button"
-                    onClick={() => onOpen(item)}
-                    aria-haspopup="dialog"
-                    className="flex items-center gap-3.5 w-[calc(100%+1rem)] -mx-2 px-2 py-2.5 rounded-xl text-left hover:bg-hover active:bg-subtle"
-                  >
-                    <TransactionRow item={item} showIncharge />
-                  </button>
-                ) : (
-                  <div className="flex items-center gap-3.5 py-2">
-                    <TransactionRow item={item} />
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => onOpen(item)}
+                  aria-haspopup="dialog"
+                  className="flex items-center gap-3.5 w-[calc(100%+1rem)] -mx-2 px-2 py-2.5 rounded-xl text-left hover:bg-hover active:bg-subtle"
+                >
+                  <TransactionRow item={item} />
+                </button>
               </li>
             ))}
           </ul>
