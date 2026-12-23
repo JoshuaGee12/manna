@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
-import Icon from "../components/Icon";
-import { FormError, PageHeader } from "../components/ui";
+import { FormError, PageHeader, Pager } from "../components/ui";
+import { errorMessage } from "../lib/errors";
 import { formatDate, formatDateTime, formatPeso } from "../lib/format";
 
 const formatValue = (label, value) => {
   if (value === null || value === undefined) return "none";
-  if (label === "Amount") return formatPeso(value);
+  if (label === "Amount" || label === "Monthly limit") return formatPeso(value);
   if (label === "Date") return formatDate(value);
   if (label === "Type" || label === "Role") {
     return value[0].toUpperCase() + value.slice(1);
@@ -41,23 +41,18 @@ function Activity() {
       })
       .catch((err) => {
         if (!active) return;
-        setError(
-          err.response?.data?.message ||
-            "Something went wrong. Please try again.",
-        );
+        setError(errorMessage(err));
       });
     return () => {
       active = false;
     };
   }, [page]);
 
-  const totalPages = Math.max(result?.pagination.totalPages || 1, 1);
-
   return (
     <div>
       <PageHeader
         title="Activity"
-        description="Who added, changed or deleted what"
+        description="Who added, changed, deleted or restored what"
       />
 
       <FormError>{error}</FormError>
@@ -97,31 +92,11 @@ function Activity() {
             ))}
           </ul>
 
-          <div className="flex items-center justify-between gap-3 px-5 py-3 border-t border-line">
-            <p className="text-sm text-ink-soft">
-              Page {page} of {totalPages}
-            </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setPage(page - 1)}
-                disabled={page <= 1}
-                className="btn btn-secondary"
-              >
-                <Icon name="left" size={16} />
-                Prev
-              </button>
-              <button
-                type="button"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages}
-                className="btn btn-secondary"
-              >
-                Next
-                <Icon name="right" size={16} />
-              </button>
-            </div>
-          </div>
+          <Pager
+            page={page}
+            totalPages={result.pagination.totalPages}
+            onChange={setPage}
+          />
         </div>
       )}
     </div>

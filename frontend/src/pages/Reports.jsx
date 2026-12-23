@@ -3,6 +3,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import Icon from "../components/Icon";
 import IncomeExpenseChart from "../components/IncomeExpenseChart";
+import SummaryDocument from "../components/SummaryDocument";
 import { Field, PageHeader, Stat } from "../components/ui";
 import {
   MONTHS,
@@ -41,6 +42,28 @@ function SummaryStats({ report }) {
       <Stat label="Balance" value={formatPeso(report.balance)} />
       <Stat label="Transactions" value={report.totalTransactions} />
     </div>
+  );
+}
+
+function CategoryTotals({ title, categories }) {
+  return (
+    <section className="card p-5">
+      <h3 className="font-semibold mb-2">{title}</h3>
+      {categories.length === 0 ? (
+        <p className="py-2 text-sm text-ink-soft">None this month.</p>
+      ) : (
+        <ul className="divide-y divide-line text-sm">
+          {categories.map(({ category, total }) => (
+            <li key={category} className="flex justify-between gap-4 py-2.5">
+              <span className="min-w-0 wrap-anywhere">{category}</span>
+              <span className="font-semibold tabular-nums">
+                {formatPeso(total)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -139,16 +162,11 @@ function Reports() {
     }
   };
 
-  const downloadPdf = async () => {
-    const { incharge, year: reportYear, month: reportMonth } =
-      detailedInchargeReport;
+  const downloadPdf = async (elementId, fileName) => {
     setExporting(true);
 
     try {
-      await downloadReportPdf(
-        document.getElementById("detailed-incharge-report"),
-        `${incharge}-${reportYear}-${reportMonth}-report.pdf`,
-      );
+      await downloadReportPdf(document.getElementById(elementId), fileName);
     } catch (error) {
       console.error(error);
       toast.error("Failed to create the PDF!");
@@ -156,6 +174,18 @@ function Reports() {
       setExporting(false);
     }
   };
+
+  const pdfButton = (elementId, name) => (
+    <button
+      type="button"
+      onClick={() => downloadPdf(elementId, `${name}-report.pdf`)}
+      disabled={exporting}
+      className="btn btn-secondary"
+    >
+      <Icon name="download" />
+      {exporting ? "Preparing PDF" : "Download PDF"}
+    </button>
+  );
 
   const report = detailedInchargeReport;
 
@@ -248,17 +278,44 @@ function Reports() {
 
       {tab === "monthly" && monthlyReport && (
         <section>
-          <h2 className="font-semibold mt-8 mb-3">
-            {periodLabel(monthlyReport)}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-8 mb-3">
+            <h2 className="font-semibold">{periodLabel(monthlyReport)}</h2>
+            {pdfButton(
+              "monthly-report",
+              `${monthlyReport.year}-${monthlyReport.month}`,
+            )}
+          </div>
           <SummaryStats report={monthlyReport} />
+          <div className="grid items-start gap-4 mt-4 lg:grid-cols-2">
+            <CategoryTotals
+              title="Income by category"
+              categories={monthlyReport.incomeByCategory}
+            />
+            <CategoryTotals
+              title="Expenses by category"
+              categories={monthlyReport.expensesByCategory}
+            />
+          </div>
+          <SummaryDocument
+            id="monthly-report"
+            period={periodLabel(monthlyReport)}
+            report={monthlyReport}
+          />
         </section>
       )}
 
       {tab === "yearly" && yearlyReport && (
         <section>
-          <h2 className="font-semibold mt-8 mb-3">Year {yearlyReport.year}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3 mt-8 mb-3">
+            <h2 className="font-semibold">Year {yearlyReport.year}</h2>
+            {pdfButton("yearly-report", yearlyReport.year)}
+          </div>
           <SummaryStats report={yearlyReport} />
+          <SummaryDocument
+            id="yearly-report"
+            period={`Year ${yearlyReport.year}`}
+            report={yearlyReport}
+          />
 
           <div className="card p-5 mt-4">
             <h3 className="font-semibold mb-3">Income and expenses by month</h3>
@@ -296,15 +353,10 @@ function Reports() {
         <>
           {/* Button stays outside the PDF area */}
           <div className="flex justify-end mb-4">
-            <button
-              type="button"
-              onClick={downloadPdf}
-              disabled={exporting}
-              className="btn btn-secondary"
-            >
-              <Icon name="download" />
-              {exporting ? "Preparing PDF" : "Download PDF"}
-            </button>
+            {pdfButton(
+              "detailed-incharge-report",
+              `${report.incharge}-${report.year}-${report.month}`,
+            )}
           </div>
 
           {/* PDF area */}
