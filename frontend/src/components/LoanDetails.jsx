@@ -3,6 +3,7 @@ import axios from "axios";
 import { errorMessage } from "../lib/errors";
 import { formatDate, formatDay, formatPeso } from "../lib/format";
 import { today } from "../lib/period";
+import AmountField from "./AmountField";
 import Icon from "./Icon";
 import { LoanProgress, LoanStatus } from "./LoanParts";
 import { Field, FormError, PaymentMethodSelect } from "./ui";
@@ -39,19 +40,12 @@ function PaymentForm({ loan, onSaved }) {
       <h3 className="mb-3 font-semibold">Add payment</h3>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
-          <Field label="Amount (₱)">
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              max={loan.balance}
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              required
-              className="input"
-            />
-          </Field>
+          <AmountField
+            min="0.01"
+            max={loan.balance}
+            value={amount}
+            onChange={setAmount}
+          />
           <button
             type="button"
             onClick={() => setAmount(String(loan.balance))}
