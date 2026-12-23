@@ -27,7 +27,33 @@ const totalsByCategory = (items) =>
     .map(({ category, total }) => ({ category, total }))
     .sort((a, b) => b.total - a.total);
 
+const sumType = (items, type) =>
+  items
+    .filter((item) => item.type === type)
+    .reduce((sum, item) => sum + Number(item.amount), 0);
+
+// period is "2026-12".
+const totalsForMonth = (items, period) => {
+  const inMonth = items.filter((item) => item.transaction_date.startsWith(period));
+  const income = sumType(inMonth, "income");
+  const expenses = sumType(inMonth, "expense");
+  return {
+    income,
+    expenses,
+    balance: income - expenses,
+    transactions: inMonth.length,
+  };
+};
+
+// The browser sends the current month, because the server's clock is not in the
+// Philippines and changes month hours later.
 const getDashboardSummary = async (req, res) => {
+  const now = new Date();
+  const year = Number(req.query.year) || now.getFullYear();
+  const month = Number(req.query.month) || now.getMonth() + 1;
+  const toPeriod = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
+  const lastMonth = month === 1 ? toPeriod(year - 1, 12) : toPeriod(year, month - 1);
+
   const { data, error } = await readAll(() =>
     supabase
       .from("transactions")
@@ -53,6 +79,8 @@ const getDashboardSummary = async (req, res) => {
     totalExpenses,
     balance,
     totalTransactions: data.length,
+    thisMonth: totalsForMonth(data, toPeriod(year, month)),
+    lastMonth: totalsForMonth(data, lastMonth),
   });
 };
 const getMonthlyReport = async (req, res) => {
@@ -156,7 +184,7 @@ const getYearlyReport = async (req, res) => {
   });
 };
 const getDashboardChart = async (req, res) => {
-  const year = new Date().getFullYear();
+  const year = Number(req.query.year) || new Date().getFullYear();
 
   const startDate = `${year}-01-01`;
   const endDate = `${year}-12-31`;
