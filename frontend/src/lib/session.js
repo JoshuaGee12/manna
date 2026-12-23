@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useEffect, useState } from "react";
+import { forgetLastChoices } from "./lastChoices";
 
 const API = "/api/auth";
 
@@ -62,6 +63,7 @@ export function useSession() {
 
   const signOut = async () => {
     await axios.post(`${API}/logout`);
+    forgetLastChoices();
     setSession({ status: SIGNED_OUT });
   };
 

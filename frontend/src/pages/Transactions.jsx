@@ -25,6 +25,7 @@ import {
   formatPeso,
 } from "../lib/format";
 import { errorMessage } from "../lib/errors";
+import { readLastChoices, saveLastChoices } from "../lib/lastChoices";
 import {
   THIS_WEEK,
   isFullYear,
@@ -56,6 +57,15 @@ const toParams = ({ month, year, ...others }) =>
     ? { ...others, ...thisWeek() }
     : { ...others, month, year };
 
+const newTransaction = () => ({
+  type: "income",
+  amount: "",
+  category_id: "",
+  description: "",
+  reference_no: "",
+  ...readLastChoices(),
+});
+
 function Transactions({ canEdit, isAdmin }) {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -68,6 +78,10 @@ function Transactions({ canEdit, isAdmin }) {
     canEdit && location.state?.add === true,
   );
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  // How many were added without closing the form, and the last one.
+  const [added, setAdded] = useState({ count: 0, last: "" });
+  const amountInput = useRef(null);
   const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -84,16 +98,7 @@ function Transactions({ canEdit, isAdmin }) {
   const typingTimer = useRef(null);
   const latestRequest = useRef(0);
 
-  const [formData, setFormData] = useState({
-    type: "income",
-    amount: "",
-    category_id: "",
-    description: "",
-    transaction_date: "",
-    payment_method: "Cash",
-    reference_no: "",
-    incharge_id: "",
-  });
+  const [formData, setFormData] = useState(newTransaction);
 
   const fetchTransactions = async (
     page = 1,
@@ -186,17 +191,8 @@ function Transactions({ canEdit, isAdmin }) {
   const resetForm = () => {
     setEditingId(null);
     setFormError("");
-
-    setFormData({
-      type: "income",
-      amount: "",
-      category_id: "",
-      description: "",
-      transaction_date: "",
-      payment_method: "Cash",
-      reference_no: "",
-      incharge_id: "",
-    });
+    setAdded({ count: 0, last: "" });
+    setFormData(newTransaction());
   };
 
   const openNewForm = () => {
@@ -209,36 +205,71 @@ function Transactions({ canEdit, isAdmin }) {
     resetForm();
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const saveTransaction = async ({ addAnother }) => {
     setFormError("");
+    setSaving(true);
 
+    // A remembered incharge may have been deleted since.
+    const inchargeExists = incharges.some(
+      ({ id }) => String(id) === String(formData.incharge_id),
+    );
     const payload = {
       ...formData,
       amount: Number(formData.amount),
       // The database rejects an empty string here.
-      incharge_id: formData.incharge_id || null,
+      incharge_id:
+        editingId || inchargeExists ? formData.incharge_id || null : null,
     };
 
     try {
       if (editingId) {
-        await axios.put(
-          `/api/transactions/${editingId}`,
-          payload,
-        );
-
-        toast.success("Transaction updated successfully!");
+        await axios.put(`/api/transactions/${editingId}`, payload);
       } else {
         await axios.post("/api/transactions", payload);
-
-        toast.success("Transaction added successfully!");
+        saveLastChoices(payload);
       }
 
-      closeForm();
+      if (addAnother) {
+        const category = categories.find(
+          ({ id }) => String(id) === String(formData.category_id),
+        );
+        setAdded(({ count }) => ({
+          count: count + 1,
+          last: `${category?.name}, ${formatPeso(payload.amount)}`,
+        }));
+        setFormData({
+          ...formData,
+          amount: "",
+          description: "",
+          reference_no: "",
+        });
+        amountInput.current.focus();
+      } else {
+        toast.success(
+          editingId
+            ? "Transaction updated successfully!"
+            : "Transaction added successfully!",
+        );
+        closeForm();
+      }
+
       fetchTransactions(1);
     } catch (error) {
       console.error(error);
       setFormError("The transaction was not saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    saveTransaction({ addAnother: false });
+  };
+
+  const handleAddAnother = (e) => {
+    if (e.currentTarget.form.reportValidity()) {
+      saveTransaction({ addAnother: true });
     }
   };
 
@@ -659,6 +690,7 @@ function Transactions({ canEdit, isAdmin }) {
 
             <Field label="Amount (₱)">
               <input
+                ref={amountInput}
                 type="number"
                 name="amount"
                 step="0.01"
@@ -751,15 +783,40 @@ function Transactions({ canEdit, isAdmin }) {
 
           <FormError>{formError}</FormError>
 
-          <div className="flex justify-end gap-3 mt-6">
+          <p
+            role="status"
+            className={
+              added.count > 0
+                ? "mt-4 rounded-[10px] bg-brand-soft px-4 py-3 text-sm text-brand-ink"
+                : "sr-only"
+            }
+          >
+            {added.count > 0 && `${added.count} added. Last: ${added.last}`}
+          </p>
+
+          <div className="flex flex-col sm:flex-row sm:justify-end gap-3 mt-6">
             <button
               type="button"
               onClick={closeForm}
               className="btn btn-secondary"
             >
-              Cancel
+              {added.count > 0 ? "Done" : "Cancel"}
             </button>
-            <button type="submit" className="btn btn-primary">
+            {!editingId && (
+              <button
+                type="button"
+                onClick={handleAddAnother}
+                disabled={saving}
+                className="btn btn-secondary"
+              >
+                Save and add another
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="btn btn-primary"
+            >
               {editingId ? "Save changes" : "Add transaction"}
             </button>
           </div>
