@@ -9,6 +9,8 @@ const inchargeRoutes = require("./routes/inchargeRoutes");
 const authRoutes = require("./routes/authRoutes");
 const accountRoutes = require("./routes/accountRoutes");
 const { getActivity } = require("./controllers/activityController");
+const { getTrash, restoreTransaction } = require("./controllers/trashController");
+const { getBudgets, saveBudget } = require("./controllers/budgetController");
 const requireAuth = require("./middleware/requireAuth");
 const { requireAdmin, blockViewerChanges } = require("./middleware/requireRole");
 const { frontendUrls } = require("./config/urls");
@@ -41,6 +43,11 @@ app.use("/api", blockViewerChanges);
 
 app.use("/api/accounts", requireAdmin, accountRoutes);
 app.get("/api/activity", requireAdmin, getActivity);
+app.get("/api/trash", requireAdmin, getTrash);
+app.post("/api/trash/:id/restore", requireAdmin, restoreTransaction);
+
+app.get("/api/budgets", getBudgets);
+app.put("/api/budgets/:categoryId", saveBudget);
 
 app.get("/api/test-supabase", async (req, res) => {
   const { data, error } = await supabase.from("transactions").select("*").limit(1);

@@ -8,7 +8,17 @@ const supabase = require("../config/supabase");
 const { isMissingTable } = require("../services/activity");
 
 // Tables come after the ones they refer to, which is the order to restore in.
-const TABLES = ["profiles", "categories", "incharges", "transactions", "activity_log"];
+const TABLES = [
+  "profiles",
+  "categories",
+  "incharges",
+  "transactions",
+  "activity_log",
+  "trash",
+  "budgets",
+];
+// Added by the files in migrations, so an older database may not have them.
+const NEWER_TABLES = ["activity_log", "trash", "budgets"];
 const PAGE_SIZE = 500;
 
 const readTable = async (table) => {
@@ -22,7 +32,7 @@ const readTable = async (table) => {
       .order("id")
       .range(rows.length, rows.length + PAGE_SIZE - 1);
 
-    if (table === "activity_log" && isMissingTable(error)) return [];
+    if (NEWER_TABLES.includes(table) && isMissingTable(error)) return [];
     if (error) throw new Error(`Could not read ${table}: ${error.message}`);
     total = count;
     rows.push(...data);
