@@ -192,6 +192,19 @@
     outline-offset: -1px;
     border-color: transparent;
   }
+  /* iPhones add the padding on top of the full width of a date field, so it
+     sticks out. Only Safari on iPhone and iPad knows -webkit-touch-callout. */
+  @supports (-webkit-touch-callout: none) {
+    .input[type="date"] {
+      -webkit-appearance: none;
+      appearance: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .input[type="date"]::-webkit-date-and-time-value {
+      text-align: left;
+    }
+  }
 
   .table {
     /* Keeps visually hidden header labels inside the scroll area. */
