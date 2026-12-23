@@ -1,6 +1,7 @@
 const supabase = require("../config/supabase");
 const { getLastDayOfMonth } = require("../utils/date");
 const readAll = require("../utils/readAll");
+const { balanceOf, readTotalOnLoan } = require("../services/loans");
 
 const groupByCategory = (items) => {
   return items.reduce((acc, item) => {
@@ -54,11 +55,16 @@ const getDashboardSummary = async (req, res) => {
   const toPeriod = (y, m) => `${y}-${String(m).padStart(2, "0")}`;
   const lastMonth = month === 1 ? toPeriod(year - 1, 12) : toPeriod(year, month - 1);
 
-  const { data, error } = await readAll(() =>
-    supabase
-      .from("transactions")
-      .select("type, amount, transaction_date"),
-  );
+  const [transactions, onLoan] = await Promise.all([
+    readAll(() =>
+      supabase
+        .from("transactions")
+        .select("type, amount, transaction_date"),
+    ),
+    readTotalOnLoan(),
+  ]);
+  const { data } = transactions;
+  const error = transactions.error || onLoan.error;
 
   if (error) {
     return res.status(500).json({ message: error.message });
@@ -78,6 +84,8 @@ const getDashboardSummary = async (req, res) => {
     totalIncome,
     totalExpenses,
     balance,
+    onLoan: onLoan.data,
+    cashOnHand: balanceOf(balance, onLoan.data),
     totalTransactions: data.length,
     thisMonth: totalsForMonth(data, toPeriod(year, month)),
     lastMonth: totalsForMonth(data, lastMonth),

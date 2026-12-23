@@ -5,9 +5,11 @@ import { FormError, PageHeader, Pager } from "../components/ui";
 import { errorMessage } from "../lib/errors";
 import { formatDate, formatDateTime, formatPeso } from "../lib/format";
 
+const PESO_LABELS = ["Amount", "Monthly limit", "Balance left"];
+
 const formatValue = (label, value) => {
   if (value === null || value === undefined) return "none";
-  if (label === "Amount" || label === "Monthly limit") return formatPeso(value);
+  if (PESO_LABELS.includes(label)) return formatPeso(value);
   if (label === "Date") return formatDate(value);
   if (label === "Type" || label === "Role") {
     return value[0].toUpperCase() + value.slice(1);

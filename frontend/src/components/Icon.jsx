@@ -16,6 +16,9 @@ const PATHS = {
   bolt: "M13 3L5 14h6l-1 7 8-11h-6z",
   home: "M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5",
   restore: "M4 9h10a5.5 5.5 0 0 1 0 11H8M8 5L4 9l4 4",
+  loans:
+    "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M6.5 12h.01M17.5 12h.01",
+  check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14M5 12h14",
   edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",
   trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5",

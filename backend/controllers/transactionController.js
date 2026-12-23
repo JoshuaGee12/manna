@@ -1,5 +1,5 @@
 const supabase = require("../config/supabase");
-const { getLastDayOfMonth } = require("../utils/date");
+const { getLastDayOfMonth, isValidDate } = require("../utils/date");
 const readAll = require("../utils/readAll");
 const { SETUP_MESSAGE } = require("../utils/setup");
 const { moveToTrash } = require("../services/trash");
@@ -21,9 +21,6 @@ const WITH_DETAILS = `
 `;
 
 const isValidYear = (year) => !year || /^\d{4}$/.test(year);
-
-const isValidDate = (date) =>
-  /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date));
 
 // Says what is wrong with the filters, or nothing when they are fine.
 const findFilterProblem = ({ year, from, to }) => {
