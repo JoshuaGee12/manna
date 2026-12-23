@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
 import Icon from "../components/Icon";
+import TransactionDetails from "../components/TransactionDetails";
 import {
   CategoryTile,
   SignedAmount,
@@ -45,6 +46,7 @@ function Transactions({ canEdit, isAdmin }) {
     canEdit && location.state?.add === true,
   );
   const [formError, setFormError] = useState("");
+  const [viewing, setViewing] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -307,6 +309,16 @@ function Transactions({ canEdit, isAdmin }) {
     fetchTransactions(1, { limit: Number(e.target.value) });
   };
 
+  const editViewed = (transaction) => {
+    setViewing(null);
+    handleEdit(transaction);
+  };
+
+  const deleteViewed = (transaction) => {
+    setViewing(null);
+    setDeleting(transaction);
+  };
+
   const rowActions = (transaction) => (
     <div className="flex justify-end">
       <button
@@ -451,8 +463,7 @@ function Transactions({ canEdit, isAdmin }) {
           <div className="xl:hidden p-5">
             <TransactionList
               transactions={transactions}
-              detailed
-              renderActions={canEdit ? rowActions : undefined}
+              onOpen={setViewing}
             />
           </div>
         )}
@@ -554,6 +565,13 @@ function Transactions({ canEdit, isAdmin }) {
       </div>
 
       {canEdit && <AddButton onClick={openNewForm} />}
+
+      <TransactionDetails
+        transaction={viewing}
+        onClose={() => setViewing(null)}
+        onEdit={canEdit ? editViewed : undefined}
+        onDelete={canEdit ? deleteViewed : undefined}
+      />
 
       <Modal
         open={formOpen}

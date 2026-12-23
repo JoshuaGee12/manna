@@ -42,9 +42,34 @@ const groupByDay = (transactions) =>
     return days;
   }, []);
 
-// Expects transactions sorted by date. detailed also shows the incharge, the
-// reference and who added it. renderActions adds buttons to each one.
-export function TransactionList({ transactions, detailed, renderActions }) {
+function TransactionRow({ item, showIncharge }) {
+  const category = item.categories?.name;
+
+  return (
+    <>
+      <CategoryTile type={item.type} category={category} />
+      <span className="flex-1 min-w-0">
+        <span className="block font-medium wrap-anywhere">
+          {item.description || category || "No description"}
+        </span>
+        <span className="block text-[13px] text-ink-soft">
+          {[
+            item.description && category,
+            showIncharge && item.incharges?.name,
+            item.payment_method,
+          ]
+            .filter(Boolean)
+            .join(", ")}
+        </span>
+      </span>
+      <SignedAmount type={item.type} amount={item.amount} />
+    </>
+  );
+}
+
+// Expects transactions sorted by date. With onOpen, each one can be tapped and
+// also shows its incharge.
+export function TransactionList({ transactions, onOpen }) {
   return (
     <div className="space-y-3">
       {groupByDay(transactions).map(({ date, items }) => (
@@ -53,33 +78,24 @@ export function TransactionList({ transactions, detailed, renderActions }) {
             {formatDay(date)}
           </h3>
           <ul>
-            {items.map((item) => {
-              const category = item.categories?.name;
-              return (
-                <li key={item.id} className="flex items-center gap-3.5 py-2">
-                  <CategoryTile type={item.type} category={category} />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium wrap-anywhere">
-                      {item.description || category || "No description"}
-                    </p>
-                    <p className="text-[13px] text-ink-soft">
-                      {[
-                        item.description && category,
-                        detailed && item.incharges?.name,
-                        item.payment_method,
-                      ]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </p>
-                    {detailed && <TransactionNotes transaction={item} />}
+            {items.map((item) => (
+              <li key={item.id}>
+                {onOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpen(item)}
+                    aria-haspopup="dialog"
+                    className="flex items-center gap-3.5 w-[calc(100%+1rem)] -mx-2 px-2 py-2.5 rounded-xl text-left hover:bg-hover active:bg-subtle"
+                  >
+                    <TransactionRow item={item} showIncharge />
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-3.5 py-2">
+                    <TransactionRow item={item} />
                   </div>
-                  <div className="flex flex-col items-end">
-                    <SignedAmount type={item.type} amount={item.amount} />
-                    {renderActions?.(item)}
-                  </div>
-                </li>
-              );
-            })}
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       ))}
