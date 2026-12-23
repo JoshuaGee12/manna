@@ -9,7 +9,7 @@ import {
   PageHeader,
 } from "../components/ui";
 
-function Incharges() {
+function Incharges({ canEdit }) {
   const [incharges, setIncharges] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [deleting, setDeleting] = useState(null);
@@ -84,34 +84,36 @@ function Incharges() {
         description="People responsible for recorded transactions"
       />
 
-      <form onSubmit={handleSubmit} className="card p-5 mb-4">
-        <h2 className="font-semibold mb-4">Add incharge</h2>
-        <div className="flex flex-wrap items-end gap-4">
-          <Field label="Full name" className="flex-[2] min-w-56">
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              className="input"
-            />
-          </Field>
-          <Field label="Contact no." optional className="flex-1 min-w-44">
-            <input
-              type="text"
-              name="contact_no"
-              value={formData.contact_no}
-              onChange={handleChange}
-              className="input"
-            />
-          </Field>
-          <button type="submit" className="btn btn-primary">
-            <Icon name="plus" />
-            Add incharge
-          </button>
-        </div>
-      </form>
+      {canEdit && (
+        <form onSubmit={handleSubmit} className="card p-5 mb-4">
+          <h2 className="font-semibold mb-4">Add incharge</h2>
+          <div className="flex flex-wrap items-end gap-4">
+            <Field label="Full name" className="flex-[2] min-w-56">
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                required
+                className="input"
+              />
+            </Field>
+            <Field label="Contact no." optional className="flex-1 min-w-44">
+              <input
+                type="text"
+                name="contact_no"
+                value={formData.contact_no}
+                onChange={handleChange}
+                className="input"
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary">
+              <Icon name="plus" />
+              Add incharge
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="card overflow-x-auto">
         <table className="table">
@@ -119,9 +121,11 @@ function Incharges() {
             <tr>
               <th>Name</th>
               <th>Contact no.</th>
-              <th>
-                <span className="sr-only">Actions</span>
-              </th>
+              {canEdit && (
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -131,22 +135,24 @@ function Incharges() {
                 <td>
                   {person.contact_no || "–"}
                 </td>
-                <td className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(person)}
-                    className="icon-btn icon-btn-danger"
-                    aria-label={`Delete ${person.name}`}
-                    title="Delete"
-                  >
-                    <Icon name="trash" />
-                  </button>
-                </td>
+                {canEdit && (
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => setDeleting(person)}
+                      className="icon-btn icon-btn-danger"
+                      aria-label={`Delete ${person.name}`}
+                      title="Delete"
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
             {loaded && incharges.length === 0 && (
               <EmptyRow colSpan={3}>
-                No incharges yet. Add the first one above.
+                No incharges yet. {canEdit && "Add the first one above."}
               </EmptyRow>
             )}
           </tbody>

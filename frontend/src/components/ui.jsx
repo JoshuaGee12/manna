@@ -66,6 +66,18 @@ export function EmptyRow({ colSpan, children }) {
   );
 }
 
+export function FormError({ children }) {
+  if (!children) return null;
+  return (
+    <p
+      role="alert"
+      className="mt-4 rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-ink"
+    >
+      {children}
+    </p>
+  );
+}
+
 export function Modal({ open, title, onClose, width, children }) {
   const ref = useRef(null);
   const titleId = useId();
@@ -102,7 +114,14 @@ export function Modal({ open, title, onClose, width, children }) {
   );
 }
 
-export function ConfirmDelete({ open, title, message, onCancel, onConfirm }) {
+export function ConfirmDelete({
+  open,
+  title,
+  message,
+  action = "Delete",
+  onCancel,
+  onConfirm,
+}) {
   return (
     <Modal open={open} title={title} onClose={onCancel} width="420px">
       <p className="text-sm text-ink-soft">{message}</p>
@@ -111,7 +130,7 @@ export function ConfirmDelete({ open, title, message, onCancel, onConfirm }) {
           Cancel
         </button>
         <button type="button" onClick={onConfirm} className="btn btn-danger">
-          Delete
+          {action}
         </button>
       </div>
     </Modal>

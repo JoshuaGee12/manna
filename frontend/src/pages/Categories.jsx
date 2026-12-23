@@ -10,7 +10,7 @@ import {
   TypeBadge,
 } from "../components/ui";
 
-function Categories() {
+function Categories({ canEdit }) {
   const [categories, setCategories] = useState([]);
   const [loaded, setLoaded] = useState(false);
   const [deleting, setDeleting] = useState(null);
@@ -85,37 +85,39 @@ function Categories() {
         description="Group income and expenses so reports are easier to read"
       />
 
-      <form onSubmit={handleSubmit} className="card p-5 mb-4">
-        <h2 className="font-semibold mb-4">Add category</h2>
-        <div className="flex flex-wrap items-end gap-4">
-          <Field label="Name" className="flex-[2] min-w-56">
-            <input
-              type="text"
-              name="name"
-              placeholder="e.g. Regular Giving"
-              value={formData.name}
-              onChange={handleChange}
-              required
-              className="input"
-            />
-          </Field>
-          <Field label="Type" className="flex-1 min-w-44">
-            <select
-              name="type"
-              value={formData.type}
-              onChange={handleChange}
-              className="input"
-            >
-              <option value="income">Income</option>
-              <option value="expense">Expense</option>
-            </select>
-          </Field>
-          <button type="submit" className="btn btn-primary">
-            <Icon name="plus" />
-            Add category
-          </button>
-        </div>
-      </form>
+      {canEdit && (
+        <form onSubmit={handleSubmit} className="card p-5 mb-4">
+          <h2 className="font-semibold mb-4">Add category</h2>
+          <div className="flex flex-wrap items-end gap-4">
+            <Field label="Name" className="flex-[2] min-w-56">
+              <input
+                type="text"
+                name="name"
+                placeholder="e.g. Regular Giving"
+                value={formData.name}
+                onChange={handleChange}
+                required
+                className="input"
+              />
+            </Field>
+            <Field label="Type" className="flex-1 min-w-44">
+              <select
+                name="type"
+                value={formData.type}
+                onChange={handleChange}
+                className="input"
+              >
+                <option value="income">Income</option>
+                <option value="expense">Expense</option>
+              </select>
+            </Field>
+            <button type="submit" className="btn btn-primary">
+              <Icon name="plus" />
+              Add category
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="card overflow-x-auto">
         <table className="table">
@@ -123,9 +125,11 @@ function Categories() {
             <tr>
               <th>Name</th>
               <th>Type</th>
-              <th>
-                <span className="sr-only">Actions</span>
-              </th>
+              {canEdit && (
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -135,22 +139,24 @@ function Categories() {
                 <td>
                   <TypeBadge type={category.type} />
                 </td>
-                <td className="text-right">
-                  <button
-                    type="button"
-                    onClick={() => setDeleting(category)}
-                    className="icon-btn icon-btn-danger"
-                    aria-label={`Delete ${category.name}`}
-                    title="Delete"
-                  >
-                    <Icon name="trash" />
-                  </button>
-                </td>
+                {canEdit && (
+                  <td className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => setDeleting(category)}
+                      className="icon-btn icon-btn-danger"
+                      aria-label={`Delete ${category.name}`}
+                      title="Delete"
+                    >
+                      <Icon name="trash" />
+                    </button>
+                  </td>
+                )}
               </tr>
             ))}
             {loaded && categories.length === 0 && (
               <EmptyRow colSpan={3}>
-                No categories yet. Add the first one above.
+                No categories yet. {canEdit && "Add the first one above."}
               </EmptyRow>
             )}
           </tbody>

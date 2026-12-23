@@ -10,7 +10,21 @@ const NAV = [
   { to: "/incharges", label: "Incharges", icon: "incharges" },
 ];
 
-function MainLayout({ theme, onToggleTheme, email, onSignOut, children }) {
+const ADMIN_NAV = [
+  { to: "/accounts", label: "Accounts", icon: "accounts" },
+  { to: "/activity", label: "Activity", icon: "activity" },
+];
+
+function MainLayout({
+  theme,
+  onToggleTheme,
+  email,
+  name,
+  isAdmin,
+  onSignOut,
+  children,
+}) {
+  const adminNav = isAdmin ? ADMIN_NAV : [];
   const themeLabel = theme === "dark" ? "Light mode" : "Dark mode";
   const themeIcon = theme === "dark" ? "sun" : "moon";
 
@@ -23,7 +37,7 @@ function MainLayout({ theme, onToggleTheme, email, onSignOut, children }) {
             <Brand />
           </div>
           <nav aria-label="Main" className="space-y-1">
-            {NAV.map(({ to, label, icon }) => (
+            {[...NAV, ...adminNav].map(({ to, label, icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -57,12 +71,14 @@ function MainLayout({ theme, onToggleTheme, email, onSignOut, children }) {
             <Icon name="signout" />
             Sign out
           </button>
-          <p
-            className="mt-3 border-t border-line px-3 pt-3 text-[13px] text-ink-soft truncate"
-            title={email}
-          >
-            {email}
-          </p>
+          <div className="mt-3 border-t border-line px-3 pt-3 text-[13px] text-ink-soft">
+            {name !== email && (
+              <p className="truncate font-medium text-ink">{name}</p>
+            )}
+            <p className="truncate" title={email}>
+              {email}
+            </p>
+          </div>
         </div>
       </aside>
 
@@ -70,6 +86,19 @@ function MainLayout({ theme, onToggleTheme, email, onSignOut, children }) {
       <div className="lg:hidden flex items-center justify-between bg-surface border-b border-line px-4 py-3">
         <Brand />
         <div className="flex gap-1">
+          {adminNav.map(({ to, label, icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `icon-btn ${isActive ? "bg-brand-soft text-brand-ink" : ""}`
+              }
+              aria-label={label}
+              title={label}
+            >
+              <Icon name={icon} size={20} />
+            </NavLink>
+          ))}
           <button
             type="button"
             onClick={onToggleTheme}

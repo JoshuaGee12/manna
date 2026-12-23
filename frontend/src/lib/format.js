@@ -38,6 +38,13 @@ export const formatPeso = (value) => {
 export const formatPesoCompact = (value) =>
   Math.abs(value) >= 1000 ? `₱${value / 1000}K` : `₱${value}`;
 
+const dateTimeFormat = new Intl.DateTimeFormat("en-PH", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+export const formatDateTime = (value) => dateTimeFormat.format(new Date(value));
+
 // "2026-12-05" -> "Dec 5, 2026", without a timezone shift.
 export const formatDate = (value) => {
   const [year, month, day] = String(value).slice(0, 10).split("-");

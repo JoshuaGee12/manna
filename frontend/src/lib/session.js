@@ -25,7 +25,7 @@ export const OFFLINE = "offline";
 const fetchSession = async () => {
   try {
     const res = await axios.get(`${API}/me`);
-    return { status: SIGNED_IN, email: res.data.email };
+    return { status: SIGNED_IN, ...res.data };
   } catch (error) {
     return { status: error.response?.status === 401 ? SIGNED_OUT : OFFLINE };
   }
@@ -57,7 +57,7 @@ export function useSession() {
 
   const signIn = async (email, password) => {
     const res = await axios.post(`${API}/login`, { email, password });
-    setSession({ status: SIGNED_IN, email: res.data.email });
+    setSession({ status: SIGNED_IN, ...res.data });
   };
 
   const signOut = async () => {

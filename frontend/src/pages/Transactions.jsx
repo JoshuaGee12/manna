@@ -6,6 +6,7 @@ import {
   ConfirmDelete,
   EmptyRow,
   Field,
+  FormError,
   Modal,
   PageHeader,
   TypeBadge,
@@ -24,7 +25,7 @@ const emptyFilters = () => ({
   search: "",
 });
 
-function Transactions() {
+function Transactions({ canEdit }) {
   const [transactions, setTransactions] = useState([]);
   const [categories, setCategories] = useState([]);
   const [incharges, setIncharges] = useState([]);
@@ -262,10 +263,16 @@ function Transactions() {
         title="Transactions"
         description="Record and review income and expenses"
       >
-        <button type="button" onClick={openNewForm} className="btn btn-primary">
-          <Icon name="plus" />
-          Add transaction
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={openNewForm}
+            className="btn btn-primary"
+          >
+            <Icon name="plus" />
+            Add transaction
+          </button>
+        )}
       </PageHeader>
 
       <form
@@ -353,9 +360,11 @@ function Transactions() {
                 <th className="hidden xl:table-cell">Incharge</th>
                 <th className="hidden xl:table-cell">Payment</th>
                 <th className="num">Amount</th>
-                <th>
-                  <span className="sr-only">Actions</span>
-                </th>
+                {canEdit && (
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
 
@@ -372,6 +381,11 @@ function Transactions() {
                     {transaction.reference_no && (
                       <p className="text-[13px] text-ink-soft">
                         Ref. {transaction.reference_no}
+                      </p>
+                    )}
+                    {transaction.recorder && (
+                      <p className="text-[13px] text-ink-soft">
+                        Added by {transaction.recorder.full_name}
                       </p>
                     )}
                     {/* On phones and tablets the other columns move in here */}
@@ -404,28 +418,30 @@ function Transactions() {
                   <td className="num font-semibold">
                     {formatPeso(transaction.amount)}
                   </td>
-                  <td>
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(transaction)}
-                        className="icon-btn"
-                        aria-label="Edit transaction"
-                        title="Edit"
-                      >
-                        <Icon name="edit" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleting(transaction)}
-                        className="icon-btn icon-btn-danger"
-                        aria-label="Delete transaction"
-                        title="Delete"
-                      >
-                        <Icon name="trash" />
-                      </button>
-                    </div>
-                  </td>
+                  {canEdit && (
+                    <td>
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(transaction)}
+                          className="icon-btn"
+                          aria-label="Edit transaction"
+                          title="Edit"
+                        >
+                          <Icon name="edit" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleting(transaction)}
+                          className="icon-btn icon-btn-danger"
+                          aria-label="Delete transaction"
+                          title="Delete"
+                        >
+                          <Icon name="trash" />
+                        </button>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
 
@@ -590,14 +606,7 @@ function Transactions() {
             </Field>
           </div>
 
-          {formError && (
-            <p
-              role="alert"
-              className="mt-4 rounded-[10px] bg-danger-soft px-4 py-3 text-sm text-danger-ink"
-            >
-              {formError}
-            </p>
-          )}
+          <FormError>{formError}</FormError>
 
           <div className="flex justify-end gap-3 mt-6">
             <button
