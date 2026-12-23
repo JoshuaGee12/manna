@@ -9,6 +9,7 @@ import {
   Modal,
   PageHeader,
 } from "../components/ui";
+import { errorMessage } from "../lib/errors";
 import { formatDateTime } from "../lib/format";
 
 const ROLES = [
@@ -20,9 +21,6 @@ const ROLES = [
 const roleLabel = (value) => ROLES.find((role) => role.value === value)?.label;
 
 const EMPTY_FORM = { email: "", name: "", role: "viewer", password: "" };
-
-const errorMessage = (error) =>
-  error.response?.data?.message || "Something went wrong. Please try again.";
 
 function Accounts({ email: ownEmail }) {
   const [accounts, setAccounts] = useState(null);

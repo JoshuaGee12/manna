@@ -8,6 +8,8 @@ import Reports from "./pages/Reports";
 import MainLayout from "./layouts/MainLayout";
 import Categories from "./pages/Categories";
 import Incharges from "./pages/Incharges";
+import Budgets from "./pages/Budgets";
+import Trash from "./pages/Trash";
 import Accounts from "./pages/Accounts";
 import Activity from "./pages/Activity";
 import { LOADING, OFFLINE, SIGNED_OUT, useSession } from "./lib/session";
@@ -56,14 +58,16 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" />} />
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/transactions" element={<Transactions canEdit={canEdit} />} />
+          <Route path="/transactions" element={<Transactions canEdit={canEdit} isAdmin={isAdmin} />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/categories" element={<Categories canEdit={canEdit} />} />
           <Route path="/incharges" element={<Incharges canEdit={canEdit} />} />
+          <Route path="/budgets" element={<Budgets canEdit={canEdit} />} />
           {isAdmin && (
             <>
               <Route path="/accounts" element={<Accounts email={email} />} />
               <Route path="/activity" element={<Activity />} />
+              <Route path="/trash" element={<Trash />} />
             </>
           )}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
