@@ -15,6 +15,7 @@ import {
   formatDate,
   formatPeso,
 } from "../lib/format";
+import { isFullYear } from "../lib/period";
 import { downloadReportPdf } from "../lib/reportPdf";
 
 const TABS = [
@@ -27,6 +28,17 @@ const periodLabel = ({ month, year }) =>
   month === "all"
     ? `January - December ${year}`
     : `${MONTHS[Number(month) - 1]} ${year}`;
+
+// Nothing until the choices are complete.
+const reportPath = ({ tab, month, year, inchargeId, inchargeMonth }) => {
+  if (!isFullYear(year)) return null;
+  if (tab === "monthly") {
+    return `/api/reports/monthly?month=${month}&year=${year}`;
+  }
+  if (tab === "yearly") return `/api/reports/yearly?year=${year}`;
+  if (!inchargeId) return null;
+  return `/api/reports/incharge-detailed?incharge_id=${inchargeId}&month=${inchargeMonth}&year=${year}`;
+};
 
 function ReportPanel({ title, report }) {
   return (
@@ -118,47 +130,54 @@ function ReportSection({ title, categories, total }) {
 }
 
 function Reports() {
-  const [tab, setTab] = useState("monthly");
-  const [inchargeMonth, setInchargeMonth] = useState("all");
-  const [exporting, setExporting] = useState(false);
-  const [month, setMonth] = useState(currentMonth);
-  const [year, setYear] = useState(currentYear);
+  const [choices, setChoices] = useState(() => ({
+    tab: "monthly",
+    month: currentMonth(),
+    year: currentYear(),
+    inchargeId: "",
+    inchargeMonth: "all",
+  }));
+  const { tab, month, year, inchargeId, inchargeMonth } = choices;
 
-  const [monthlyReport, setMonthlyReport] = useState(null);
-  const [yearlyReport, setYearlyReport] = useState(null);
+  const choose = (changes) => setChoices({ ...choices, ...changes });
+
+  // The report on screen, and the tab it belongs to.
+  const [shown, setShown] = useState({ tab: null, report: null });
+  const path = reportPath(choices);
 
   const [incharges, setIncharges] = useState([]);
-  const [selectedInchargeId, setSelectedInchargeId] = useState("");
-  const [detailedInchargeReport, setDetailedInchargeReport] = useState(null);
-
-  const load = async (path, onData) => {
-    try {
-      const res = await axios.get(`/api/${path}`);
-      onData(res.data);
-    } catch (error) {
-      console.error(error);
-      toast.error("Failed to load the report data!");
-    }
-  };
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
-    load("incharges", setIncharges);
+    axios
+      .get("/api/incharges")
+      .then((res) => setIncharges(res.data))
+      .catch((error) => {
+        console.error(error);
+        toast.error("Failed to load the incharges!");
+      });
   }, []);
 
-  const generateReport = (e) => {
-    e.preventDefault();
+  // Shows the report as soon as something is chosen.
+  useEffect(() => {
+    if (!path) return undefined;
 
-    if (tab === "monthly") {
-      load(`reports/monthly?month=${month}&year=${year}`, setMonthlyReport);
-    } else if (tab === "yearly") {
-      load(`reports/yearly?year=${year}`, setYearlyReport);
-    } else {
-      load(
-        `reports/incharge-detailed?incharge_id=${selectedInchargeId}&month=${inchargeMonth}&year=${year}`,
-        setDetailedInchargeReport,
-      );
-    }
-  };
+    // Turns false when something else is chosen before this one has loaded.
+    let current = true;
+    axios
+      .get(path)
+      .then((res) => current && setShown({ tab, report: res.data }))
+      .catch((error) => {
+        if (!current) return;
+        console.error(error);
+        setShown({ tab: null, report: null });
+        toast.error("Failed to load the report data!");
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [path, tab]);
 
   const downloadPdf = async (elementId, fileName) => {
     setExporting(true);
@@ -185,7 +204,10 @@ function Reports() {
     </button>
   );
 
-  const report = detailedInchargeReport;
+  const reportFor = (id) => (shown.tab === id ? shown.report : null);
+  const monthlyReport = reportFor("monthly");
+  const yearlyReport = reportFor("yearly");
+  const report = inchargeId ? reportFor("incharge") : null;
 
   return (
     <div>
@@ -204,7 +226,7 @@ function Reports() {
             key={id}
             type="button"
             aria-pressed={tab === id}
-            onClick={() => setTab(id)}
+            onClick={() => choose({ tab: id })}
             className={`h-9 px-4 rounded-lg text-sm font-semibold transition-colors ${
               tab === id
                 ? "bg-surface text-ink shadow-sm"
@@ -216,17 +238,15 @@ function Reports() {
         ))}
       </div>
 
-      <form
-        onSubmit={generateReport}
+      <div
         className="card p-5 mb-4 flex flex-wrap items-end gap-4"
       >
         {tab === "incharge" && (
           <Field label="Incharge" className="flex-1 min-w-48">
             <select
               className="input"
-              value={selectedInchargeId}
-              onChange={(e) => setSelectedInchargeId(e.target.value)}
-              required
+              value={inchargeId}
+              onChange={(e) => choose({ inchargeId: e.target.value })}
             >
               <option value="">Select incharge</option>
               {incharges.map((person) => (
@@ -244,9 +264,11 @@ function Reports() {
               className="input"
               value={tab === "monthly" ? month : inchargeMonth}
               onChange={(e) =>
-                tab === "monthly"
-                  ? setMonth(e.target.value)
-                  : setInchargeMonth(e.target.value)
+                choose(
+                  tab === "monthly"
+                    ? { month: e.target.value }
+                    : { inchargeMonth: e.target.value },
+                )
               }
             >
               {tab === "incharge" && <option value="all">Whole year</option>}
@@ -264,15 +286,19 @@ function Reports() {
             className="input"
             type="number"
             value={year}
-            onChange={(e) => setYear(e.target.value)}
-            required
+            onChange={(e) => choose({ year: e.target.value })}
+            onBlur={() => {
+              if (!isFullYear(year)) choose({ year: currentYear() });
+            }}
           />
         </Field>
+      </div>
 
-        <button type="submit" className="btn btn-primary">
-          Generate report
-        </button>
-      </form>
+      {tab === "incharge" && !inchargeId && (
+        <p className="py-10 text-center text-sm text-ink-soft">
+          Select an incharge to see their report.
+        </p>
+      )}
 
       {tab === "monthly" && monthlyReport && (
         <section>

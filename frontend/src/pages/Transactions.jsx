@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
@@ -25,6 +25,12 @@ import {
   formatPeso,
 } from "../lib/format";
 import { errorMessage } from "../lib/errors";
+import {
+  THIS_WEEK,
+  isFullYear,
+  quickPeriods,
+  thisWeek,
+} from "../lib/period";
 import { downloadTransactionsXlsx } from "../lib/transactionsXlsx";
 
 const emptyFilters = () => ({
@@ -33,6 +39,22 @@ const emptyFilters = () => ({
   year: currentYear(),
   search: "",
 });
+
+const TYPING_PAUSE = 350;
+
+// Completes a half-typed year, and a month that has no year.
+const completeFilters = (filters) => {
+  const { month, year } = filters;
+  const needsYear = month !== THIS_WEEK && (month !== "" || year !== "");
+  return needsYear && !isFullYear(year)
+    ? { ...filters, year: currentYear() }
+    : filters;
+};
+
+const toParams = ({ month, year, ...others }) =>
+  month === THIS_WEEK
+    ? { ...others, ...thisWeek() }
+    : { ...others, month, year };
 
 function Transactions({ canEdit, isAdmin }) {
   const [transactions, setTransactions] = useState([]);
@@ -59,6 +81,8 @@ function Transactions({ canEdit, isAdmin }) {
   });
 
   const [filters, setFilters] = useState(emptyFilters);
+  const typingTimer = useRef(null);
+  const latestRequest = useRef(0);
 
   const [formData, setFormData] = useState({
     type: "income",
@@ -75,14 +99,21 @@ function Transactions({ canEdit, isAdmin }) {
     page = 1,
     { limit = pagination.limit || 10, activeFilters = filters } = {},
   ) => {
+    clearTimeout(typingTimer.current);
+    latestRequest.current += 1;
+    const request = latestRequest.current;
+
     try {
       const res = await axios.get("/api/transactions", {
         params: {
-          ...activeFilters,
+          ...toParams(completeFilters(activeFilters)),
           page,
           limit,
         },
       });
+
+      // The filters changed again while this one was loading.
+      if (request !== latestRequest.current) return;
 
       if (Array.isArray(res.data)) {
         setTransactions(res.data);
@@ -105,6 +136,7 @@ function Transactions({ canEdit, isAdmin }) {
       }
       setLoaded(true);
     } catch (error) {
+      if (request !== latestRequest.current) return;
       console.error(error);
       toast.error("Failed to load transactions!");
     }
@@ -124,6 +156,7 @@ function Transactions({ canEdit, isAdmin }) {
     fetchTransactions(1);
     fetchCategories();
     fetchIncharges();
+    return () => clearTimeout(typingTimer.current);
   }, []);
 
   // Forget the request, so refreshing the page does not open the form again.
@@ -245,46 +278,59 @@ function Transactions({ canEdit, isAdmin }) {
     }
   };
 
-  const handleFilterChange = (e) => {
-    setFilters({
-      ...filters,
-      [e.target.name]: e.target.value,
-    });
-  };
-
-  // Loads what the filters say and returns them.
-  const showFiltered = () => {
-    // A month needs a year, so an empty year means the current one.
-    const applied =
-      filters.month && !filters.year
-        ? { ...filters, year: currentYear() }
-        : filters;
+  const applyFilters = (next) => {
+    const applied = completeFilters(next);
     setFilters(applied);
     fetchTransactions(1, { activeFilters: applied });
     return applied;
   };
 
-  const applyFilters = (e) => {
+  const handleSelectFilter = (e) => {
+    const next = { ...filters, [e.target.name]: e.target.value };
+    if (next.month === THIS_WEEK) next.year = "";
+    else if (filters.month === THIS_WEEK) next.year = currentYear();
+    applyFilters(next);
+  };
+
+  // Waits for a pause in the typing, and for the whole year.
+  const handleTypedFilter = (e) => {
+    const next = { ...filters, [e.target.name]: e.target.value };
+    setFilters(next);
+    clearTimeout(typingTimer.current);
+    if (completeFilters(next) === next) {
+      typingTimer.current = setTimeout(
+        () => fetchTransactions(1, { activeFilters: next }),
+        TYPING_PAUSE,
+      );
+    }
+  };
+
+  const finishYear = () => {
+    if (completeFilters(filters) !== filters) applyFilters(filters);
+  };
+
+  const submitFilters = (e) => {
     e.preventDefault();
-    showFiltered();
+    applyFilters(filters);
   };
 
   const handleExport = async () => {
     setExporting(true);
     // Refresh the list too, so it always matches the file.
-    const applied = showFiltered();
+    const applied = applyFilters(filters);
+    const params = toParams(applied);
 
     try {
       const res = await axios.get("/api/transactions/export", {
-        params: applied,
+        params,
       });
       if (res.data.length === 0) {
         toast.info("There are no transactions to export.");
         return;
       }
-      const period = [applied.year || "all-years", applied.month]
-        .filter(Boolean)
-        .join("-");
+      const period = params.from
+        ? `${params.from}-to-${params.to}`
+        : [params.year || "all-years", params.month].filter(Boolean).join("-");
       downloadTransactionsXlsx(res.data, `manna-transactions-${period}.xlsx`);
     } catch (error) {
       console.error(error);
@@ -294,11 +340,7 @@ function Transactions({ canEdit, isAdmin }) {
     }
   };
 
-  const clearFilters = () => {
-    const cleared = emptyFilters();
-    setFilters(cleared);
-    fetchTransactions(1, { activeFilters: cleared });
-  };
+  const clearFilters = () => applyFilters(emptyFilters());
 
   const changePage = (newPage) => {
     if (newPage < 1 || newPage > pagination.totalPages) return;
@@ -378,9 +420,35 @@ function Transactions({ canEdit, isAdmin }) {
       </PageHeader>
 
       <form
-        onSubmit={applyFilters}
+        onSubmit={submitFilters}
         className="card p-4 mb-4 flex flex-wrap items-center gap-3"
       >
+        <div
+          role="group"
+          aria-label="Quick dates"
+          className="grid grid-cols-2 sm:flex gap-2 w-full"
+        >
+          {quickPeriods().map(({ label, period }) => {
+            const chosen =
+              filters.month === period.month && filters.year === period.year;
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={chosen}
+                onClick={() => applyFilters({ ...filters, ...period })}
+                className={`h-10 px-4 rounded-full border text-sm font-semibold transition-colors ${
+                  chosen
+                    ? "bg-brand-soft border-brand-soft text-brand-ink"
+                    : "border-line-strong text-ink-soft hover:text-ink hover:bg-subtle"
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="relative flex-[2] min-w-56">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft">
             <Icon name="search" size={16} />
@@ -391,7 +459,7 @@ function Transactions({ canEdit, isAdmin }) {
             aria-label="Search description"
             placeholder="Search description"
             value={filters.search}
-            onChange={handleFilterChange}
+            onChange={handleTypedFilter}
             className="input"
             style={{ paddingLeft: "36px" }}
           />
@@ -401,7 +469,7 @@ function Transactions({ canEdit, isAdmin }) {
           name="type"
           aria-label="Type"
           value={filters.type}
-          onChange={handleFilterChange}
+          onChange={handleSelectFilter}
           className="input flex-1 min-w-32"
         >
           <option value="all">All types</option>
@@ -413,10 +481,11 @@ function Transactions({ canEdit, isAdmin }) {
           name="month"
           aria-label="Month"
           value={filters.month}
-          onChange={handleFilterChange}
+          onChange={handleSelectFilter}
           className="input flex-1 min-w-36"
         >
           <option value="">All months</option>
+          <option value={THIS_WEEK}>This week</option>
           {MONTH_OPTIONS.map(({ value, label }) => (
             <option key={value} value={value}>
               {label}
@@ -428,33 +497,29 @@ function Transactions({ canEdit, isAdmin }) {
           type="number"
           name="year"
           aria-label="Year"
-          placeholder="All years"
+          placeholder={filters.month === THIS_WEEK ? "" : "All years"}
+          disabled={filters.month === THIS_WEEK}
           min="1900"
           max="2100"
           value={filters.year}
-          onChange={handleFilterChange}
-          className="input flex-1 min-w-24"
+          onChange={handleTypedFilter}
+          onBlur={finishYear}
+          className="input flex-1 min-w-24 disabled:opacity-50"
         />
 
-        <div className="flex gap-2">
-          <button type="submit" className="btn btn-primary">
-            Apply
-          </button>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="btn btn-secondary"
-          >
-            Clear
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={clearFilters}
+          className="btn btn-secondary"
+        >
+          Clear
+        </button>
       </form>
 
       <div className="card">
         {loaded && transactions.length === 0 && (
           <p className="px-5 py-10 text-center text-sm text-ink-soft">
-            No transactions found. Try different filters, or empty the year to
-            see all years.
+            No transactions found. Try different dates or filters.
           </p>
         )}
 
@@ -525,7 +590,7 @@ function Transactions({ canEdit, isAdmin }) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 border-t border-line">
-          <p className="text-sm text-ink-soft">
+          <p role="status" className="text-sm text-ink-soft">
             Page {pagination.page} of {Math.max(pagination.totalPages, 1)},{" "}
             {pagination.total} total
           </p>
