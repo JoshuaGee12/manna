@@ -72,7 +72,7 @@ function Transactions({ canEdit, isAdmin }) {
   const [categories, setCategories] = useState([]);
   const [incharges, setIncharges] = useState([]);
   const [editingId, setEditingId] = useState(null);
-  // The Dashboard's add button opens this page with the form ready.
+  // The Dashboard's add buttons open this page with the form ready.
   const location = useLocation();
   const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(
@@ -99,7 +99,10 @@ function Transactions({ canEdit, isAdmin }) {
   const typingTimer = useRef(null);
   const latestRequest = useRef(0);
 
-  const [formData, setFormData] = useState(newTransaction);
+  const [formData, setFormData] = useState(() => ({
+    ...newTransaction(),
+    ...(location.state?.type && { type: location.state.type }),
+  }));
 
   const fetchTransactions = async (
     page = 1,

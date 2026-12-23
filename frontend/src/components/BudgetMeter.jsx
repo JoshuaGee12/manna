@@ -21,7 +21,11 @@ function BudgetMeter({ budget }) {
       {hasLimit && (
         <>
           <div className="mt-2">
-            <Meter label={`${name} budget used`} percent={percent} over={over} />
+            <Meter
+              label={`${name} budget used`}
+              percent={percent}
+              color={over ? "bg-danger" : "bg-income"}
+            />
           </div>
           <p
             className={`mt-1.5 text-[13px] ${over ? "font-semibold text-danger-ink" : "text-ink-soft"}`}

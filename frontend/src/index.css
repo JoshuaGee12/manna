@@ -31,6 +31,13 @@
   --color-expense-soft: #fbf0e3;
   --color-expense-ink: #8a4b0f;
 
+  /* Tells people apart in a chart. Checked for color blindness, in this order. */
+  --color-share-1: #1f7a55;
+  --color-share-2: #d9a21b;
+  --color-share-3: #3f78b5;
+  --color-share-4: #c2577f;
+  --color-share-5: #7a5fc0;
+
   --color-danger: #b3352b;
   --color-danger-dark: #942a22;
   --color-danger-soft: #fbeceb;
@@ -68,6 +75,12 @@
   --color-expense: #c87322;
   --color-expense-soft: #3d2b17;
   --color-expense-ink: #f0b97f;
+
+  --color-share-1: #35a375;
+  --color-share-2: #c98f1c;
+  --color-share-3: #4f8fd0;
+  --color-share-4: #cf6088;
+  --color-share-5: #8f78d8;
 
   --color-danger: #b83d33;
   --color-danger-dark: #cb4c41;
