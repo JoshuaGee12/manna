@@ -1,16 +1,21 @@
 import { useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import Brand from "../components/Brand";
+import Calculator from "../components/Calculator";
 import ChangePassword from "../components/ChangePassword";
 import Icon from "../components/Icon";
 import { Modal } from "../components/ui";
 
-const NAV = [
+// Related pages stay together, with a line between the groups.
+const MONEY_NAV = [
   { to: "/dashboard", label: "Dashboard", icon: "dashboard" },
   { to: "/transactions", label: "Transactions", icon: "transactions" },
   { to: "/reports", label: "Reports", icon: "reports" },
   { to: "/budgets", label: "Budgets", icon: "budgets" },
   { to: "/loans", label: "Member loans", icon: "loans" },
+];
+
+const LIST_NAV = [
   { to: "/categories", label: "Categories", icon: "categories" },
   { to: "/incharges", label: "Incharges", icon: "incharges" },
 ];
@@ -26,7 +31,7 @@ const VERSION = import.meta.env.VITE_APP_VERSION;
 const PHONE_LINKS = 4;
 
 const itemClass =
-  "flex items-center gap-3 rounded-[10px] px-3 h-10 text-sm font-medium transition-colors";
+  "flex items-center gap-3 rounded-[10px] px-3 h-10 lg:h-9 text-sm font-medium transition-colors";
 const idleClass = "text-ink-soft hover:bg-subtle hover:text-ink";
 const linkClass = ({ isActive }) =>
   `${itemClass} ${isActive ? "bg-brand-soft text-brand-ink" : idleClass}`;
@@ -35,6 +40,19 @@ const tabClass = (isActive) =>
   `flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${
     isActive ? "text-brand-ink" : "text-ink-soft"
   }`;
+
+function NavGroups({ groups, onOpen }) {
+  return groups.map((group) => (
+    <div key={group[0].to} className="py-2 space-y-0.5">
+      {group.map(({ to, label, icon }) => (
+        <NavLink key={to} to={to} onClick={onOpen} className={linkClass}>
+          <Icon name={icon} />
+          {label}
+        </NavLink>
+      ))}
+    </div>
+  ));
+}
 
 function MainLayout({
   theme,
@@ -47,15 +65,20 @@ function MainLayout({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
   const { pathname } = useLocation();
 
-  const nav = isAdmin ? [...NAV, ...ADMIN_NAV] : NAV;
-  const phoneNav = nav.slice(0, PHONE_LINKS);
-  const menuNav = nav.slice(PHONE_LINKS);
+  const navGroups = [MONEY_NAV, LIST_NAV, ...(isAdmin ? [ADMIN_NAV] : [])];
+  const phoneNav = MONEY_NAV.slice(0, PHONE_LINKS);
+  const menuGroups = [MONEY_NAV.slice(PHONE_LINKS), ...navGroups.slice(1)];
 
   const openPassword = () => {
     setMenuOpen(false);
     setPasswordOpen(true);
+  };
+  const openCalculator = () => {
+    setMenuOpen(false);
+    setCalculatorOpen(true);
   };
   const themeLabel = theme === "dark" ? "Light mode" : "Dark mode";
   const themeIcon = theme === "dark" ? "sun" : "moon";
@@ -64,23 +87,22 @@ function MainLayout({
     <div className="min-h-screen lg:flex">
       {/* Desktop sidebar */}
       <aside className="hidden lg:block w-60 shrink-0 bg-surface border-r border-line">
-        <div className="sticky top-0 h-screen overflow-y-auto flex flex-col px-4 py-6">
-          <div className="px-2 mb-8">
+        <div className="sticky top-0 h-screen overflow-y-auto flex flex-col px-4 py-5">
+          <div className="px-2 mb-4">
             <Brand />
           </div>
-          <nav aria-label="Main" className="space-y-1">
-            {nav.map(({ to, label, icon }) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={linkClass}
-              >
-                <Icon name={icon} />
-                {label}
-              </NavLink>
-            ))}
+          <nav aria-label="Main" className="divide-y divide-line">
+            <NavGroups groups={navGroups} />
           </nav>
-          <div className="mt-auto" />
+          <div className="mt-auto border-t border-line pt-2" />
+          <button
+            type="button"
+            onClick={openCalculator}
+            className={`${itemClass} shrink-0 ${idleClass}`}
+          >
+            <Icon name="calculator" />
+            Calculator
+          </button>
           <button
             type="button"
             onClick={onToggleTheme}
@@ -153,7 +175,7 @@ function MainLayout({
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className={tabClass(menuNav.some(({ to }) => to === pathname))}
+          className={tabClass(menuGroups.flat().some(({ to }) => to === pathname))}
         >
           <Icon name="more" size={20} />
           More
@@ -166,20 +188,18 @@ function MainLayout({
         onClose={() => setMenuOpen(false)}
         width="360px"
       >
-        <nav aria-label="More" className="-mx-3 space-y-1">
-          {menuNav.map(({ to, label, icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={() => setMenuOpen(false)}
-              className={linkClass}
-            >
-              <Icon name={icon} />
-              {label}
-            </NavLink>
-          ))}
+        <nav aria-label="More" className="-mx-3 -mt-2 divide-y divide-line">
+          <NavGroups groups={menuGroups} onOpen={() => setMenuOpen(false)} />
         </nav>
-        <div className="-mx-3 mt-3 border-t border-line pt-3">
+        <div className="-mx-3 border-t border-line pt-2">
+          <button
+            type="button"
+            onClick={openCalculator}
+            className={`${itemClass} w-full ${idleClass}`}
+          >
+            <Icon name="calculator" />
+            Calculator
+          </button>
           <button
             type="button"
             onClick={openPassword}
@@ -202,6 +222,11 @@ function MainLayout({
           <p className="mt-1 px-3 text-xs text-ink-soft">{VERSION}</p>
         </div>
       </Modal>
+
+      <Calculator
+        open={calculatorOpen}
+        onClose={() => setCalculatorOpen(false)}
+      />
 
       <ChangePassword
         open={passwordOpen}
