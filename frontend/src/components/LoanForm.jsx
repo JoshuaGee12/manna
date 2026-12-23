@@ -6,6 +6,7 @@ import { today } from "../lib/period";
 import { Field, FormError, PaymentMethodSelect } from "./ui";
 
 // Goes inside a Modal. borrowers are names used before, offered while typing.
+// incharges come with the balance each one holds.
 function LoanForm({ borrowers, incharges, cashOnHand, onSaved, onCancel }) {
   const [formData, setFormData] = useState({
     borrower: "",
@@ -38,8 +39,10 @@ function LoanForm({ borrowers, incharges, cashOnHand, onSaved, onCancel }) {
     }
   };
 
+  const lender = incharges.find(({ id }) => id === formData.incharge_id);
+  const available = lender ? lender.balance : cashOnHand;
   const tooMuch =
-    typeof cashOnHand === "number" && Number(formData.amount) > cashOnHand;
+    typeof available === "number" && Number(formData.amount) > available;
 
   return (
     <form onSubmit={handleSubmit}>
@@ -87,7 +90,7 @@ function LoanForm({ borrowers, incharges, cashOnHand, onSaved, onCancel }) {
             <option value="">Select incharge</option>
             {incharges.map((person) => (
               <option key={person.id} value={person.id}>
-                {person.name}
+                {person.name} ({formatPeso(person.balance)})
               </option>
             ))}
           </select>
@@ -129,8 +132,9 @@ function LoanForm({ borrowers, incharges, cashOnHand, onSaved, onCancel }) {
           role="status"
           className="mt-4 rounded-[10px] bg-expense-soft px-4 py-3 text-sm text-expense-ink"
         >
-          This is more than the cash on hand, {formatPeso(cashOnHand)}. You can
-          still save it.
+          This is more than{" "}
+          {lender ? `what ${lender.name} holds` : "the cash on hand"},{" "}
+          {formatPeso(available)}. You can still save it.
         </p>
       )}
       <FormError>{error}</FormError>
