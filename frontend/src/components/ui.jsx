@@ -104,13 +104,18 @@ export function Modal({ open, title, onClose, width, children }) {
     if (!open && dialog.open) dialog.close();
   }, [open]);
 
+  // React also reports the closing of a dialog inside this one.
+  const handleClose = (e) => {
+    if (e.target === e.currentTarget) onClose();
+  };
+
   return (
     <dialog
       ref={ref}
       className="dialog"
       style={width ? { "--dialog-width": width } : undefined}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={handleClose}
     >
       <div className="flex items-center justify-between gap-4 px-6 pt-5">
         <h2 id={titleId} className="text-lg font-semibold">

@@ -18,6 +18,8 @@ const PATHS = {
   restore: "M4 9h10a5.5 5.5 0 0 1 0 11H8M8 5L4 9l4 4",
   loans:
     "M3 7h18v10H3zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M6.5 12h.01M17.5 12h.01",
+  calculator:
+    "M6 3h12v18H6zM9 6.5h6v3H9zM9 13.5h.01M12 13.5h.01M15 13.5h.01M9 17.5h.01M12 17.5h.01M15 17.5h.01",
   check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14M5 12h14",
   edit: "M4 20h4L19 9l-4-4L4 16zM13 7l4 4",

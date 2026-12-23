@@ -3,6 +3,7 @@ import axios from "axios";
 import { errorMessage } from "../lib/errors";
 import { formatPeso } from "../lib/format";
 import { today } from "../lib/period";
+import AmountField from "./AmountField";
 import { Field, FormError, PaymentMethodSelect } from "./ui";
 
 // Goes inside a Modal. borrowers are names used before, offered while typing.
@@ -65,19 +66,11 @@ function LoanForm({ borrowers, incharges, cashOnHand, onSaved, onCancel }) {
           </datalist>
         </Field>
 
-        <Field label="Amount (₱)">
-          <input
-            type="number"
-            name="amount"
-            step="0.01"
-            min="0.01"
-            placeholder="0.00"
-            value={formData.amount}
-            onChange={handleChange}
-            required
-            className="input"
-          />
-        </Field>
+        <AmountField
+          min="0.01"
+          value={formData.amount}
+          onChange={(amount) => setFormData({ ...formData, amount })}
+        />
 
         <Field label="Incharge (fund from)">
           <select

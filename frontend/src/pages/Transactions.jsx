@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
 import AddButton from "../components/AddButton";
+import AmountField from "../components/AmountField";
 import Icon from "../components/Icon";
 import TransactionDetails from "../components/TransactionDetails";
 import {
@@ -682,19 +683,11 @@ function Transactions({ canEdit, isAdmin }) {
               </select>
             </Field>
 
-            <Field label="Amount (₱)">
-              <input
-                ref={amountInput}
-                type="number"
-                name="amount"
-                step="0.01"
-                placeholder="0.00"
-                value={formData.amount}
-                onChange={handleChange}
-                required
-                className="input"
-              />
-            </Field>
+            <AmountField
+              ref={amountInput}
+              value={formData.amount}
+              onChange={(amount) => setFormData({ ...formData, amount })}
+            />
 
             <Field label="Category">
               <select
