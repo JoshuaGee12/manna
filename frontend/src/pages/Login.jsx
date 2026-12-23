@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Brand from "../components/Brand";
+import WheatField from "../components/WheatField";
 import { Field } from "../components/ui";
 import { GOOGLE_LOGIN_URL, fetchGoogleEnabled } from "../lib/session";
 
@@ -70,14 +71,30 @@ function Login({ onSignIn }) {
   };
 
   return (
-    <main className="min-h-screen grid place-items-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="flex justify-center mb-6">
-          <Brand />
+    <main className="min-h-screen grid grid-rows-[17rem_1fr] lg:grid-rows-1 lg:grid-cols-[1.1fr_1fr]">
+      <div className="relative overflow-hidden bg-deep text-white px-6 py-7 lg:px-12 lg:py-11">
+        <WheatField
+          size="wide"
+          className="absolute inset-x-0 -bottom-2 w-full h-[52%] lg:h-[58%] overflow-visible"
+        />
+        <div className="relative">
+          <Brand onDark />
+          <p className="mt-6 lg:mt-20 max-w-[13em] text-[26px]/tight lg:text-5xl font-semibold tracking-tight">
+            Every gift, carefully kept.
+          </p>
         </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="card p-6 space-y-4">
-          <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+      <div className="grid justify-items-center items-start lg:items-center px-6 py-8 lg:py-10">
+        <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-4">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Welcome back
+            </h1>
+            <p className="mt-1 text-sm text-ink-soft">
+              Sign in to see your church&apos;s records.
+            </p>
+          </div>
 
           <Field label="Email">
             <input

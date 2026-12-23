@@ -45,6 +45,21 @@ const dateTimeFormat = new Intl.DateTimeFormat("en-PH", {
 
 export const formatDateTime = (value) => dateTimeFormat.format(new Date(value));
 
+// Accepts a Date or "2026-12-05". Shows "Sunday, December 20", and the year too
+// when it is not this one.
+export const formatDay = (value) => {
+  const day =
+    value instanceof Date
+      ? value
+      : new Date(`${String(value).slice(0, 10)}T00:00:00`);
+  return day.toLocaleDateString("en-US", {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    ...(String(day.getFullYear()) !== currentYear() && { year: "numeric" }),
+  });
+};
+
 // "2026-12-05" -> "Dec 5, 2026", without a timezone shift.
 export const formatDate = (value) => {
   const [year, month, day] = String(value).slice(0, 10).split("-");

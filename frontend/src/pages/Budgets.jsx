@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import BudgetMeter from "../components/BudgetMeter";
 import Icon from "../components/Icon";
 import { Field, FormError, Modal, PageHeader, Stat } from "../components/ui";
 import { errorMessage } from "../lib/errors";
@@ -14,55 +15,17 @@ import {
 const sum = (items, key) => items.reduce((total, item) => total + item[key], 0);
 
 function BudgetRow({ budget, canEdit, onEdit }) {
-  const { name, limit, spent } = budget;
-  const hasLimit = limit !== null;
-  const over = hasLimit && spent > limit;
-  const percent = hasLimit ? Math.round((spent / limit) * 100) : 0;
-
   return (
     <li className="flex items-center gap-4 px-5 py-4">
       <div className="flex-1 min-w-0">
-        <div className="flex flex-wrap justify-between gap-x-4 text-sm">
-          <p className="font-medium wrap-anywhere">{name}</p>
-          <p className="tabular-nums">
-            <span className="font-semibold">{formatPeso(spent)}</span>
-            <span className="text-ink-soft">
-              {hasLimit ? ` of ${formatPeso(limit)}` : " spent, no limit"}
-            </span>
-          </p>
-        </div>
-        {hasLimit && (
-          <>
-            <div
-              role="meter"
-              aria-label={`${name} budget used`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.min(percent, 100)}
-              aria-valuetext={`${percent}%`}
-              className="mt-2 h-2 rounded-full bg-track overflow-hidden"
-            >
-              <div
-                className={`h-full rounded-full ${over ? "bg-danger" : "bg-income"}`}
-                style={{ width: `${Math.min(percent, 100)}%` }}
-              />
-            </div>
-            <p
-              className={`mt-1.5 text-[13px] ${over ? "font-semibold text-danger-ink" : "text-ink-soft"}`}
-            >
-              {over
-                ? `${formatPeso(spent - limit)} over the limit`
-                : `${formatPeso(limit - spent)} left`}
-            </p>
-          </>
-        )}
+        <BudgetMeter budget={budget} />
       </div>
       {canEdit && (
         <button
           type="button"
           onClick={onEdit}
           className="icon-btn"
-          aria-label={`Set limit for ${name}`}
+          aria-label={`Set limit for ${budget.name}`}
           title="Set limit"
         >
           <Icon name="edit" />

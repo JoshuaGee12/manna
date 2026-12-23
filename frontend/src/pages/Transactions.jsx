@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "react-toastify";
+import AddButton from "../components/AddButton";
 import Icon from "../components/Icon";
 import {
   ConfirmDelete,
@@ -33,7 +34,12 @@ function Transactions({ canEdit, isAdmin }) {
   const [categories, setCategories] = useState([]);
   const [incharges, setIncharges] = useState([]);
   const [editingId, setEditingId] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
+  // The Dashboard's add button opens this page with the form ready.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [formOpen, setFormOpen] = useState(
+    canEdit && location.state?.add === true,
+  );
   const [formError, setFormError] = useState("");
   const [deleting, setDeleting] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -113,6 +119,11 @@ function Transactions({ canEdit, isAdmin }) {
     fetchCategories();
     fetchIncharges();
   }, []);
+
+  // Forget the request, so refreshing the page does not open the form again.
+  useEffect(() => {
+    if (location.state?.add) navigate(".", { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const filteredCategories = categories.filter(
     (category) => category.type === formData.type,
@@ -293,7 +304,7 @@ function Transactions({ canEdit, isAdmin }) {
   };
 
   return (
-    <div>
+    <div className="pb-16 lg:pb-0">
       <PageHeader
         title="Transactions"
         description="Record and review income and expenses"
@@ -318,7 +329,7 @@ function Transactions({ canEdit, isAdmin }) {
             <button
               type="button"
               onClick={openNewForm}
-              className="btn btn-primary"
+              className="btn btn-primary hidden lg:inline-flex"
             >
               <Icon name="plus" />
               Add transaction
@@ -546,6 +557,8 @@ function Transactions({ canEdit, isAdmin }) {
           </div>
         </div>
       </div>
+
+      {canEdit && <AddButton onClick={openNewForm} />}
 
       <Modal
         open={formOpen}
