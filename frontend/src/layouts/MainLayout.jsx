@@ -19,6 +19,8 @@ const ADMIN_NAV = [
   { to: "/activity", label: "Activity", icon: "activity" },
 ];
 
+const VERSION = import.meta.env.VITE_APP_VERSION;
+
 // Phones have room for this many links. The rest go in the More menu.
 const PHONE_LINKS = 4;
 
@@ -109,6 +111,7 @@ function MainLayout({
             <p className="truncate" title={email}>
               {email}
             </p>
+            <p className="mt-1 text-xs">{VERSION}</p>
           </div>
         </div>
       </aside>
@@ -195,6 +198,7 @@ function MainLayout({
           <p className="mt-2 px-3 text-[13px] text-ink-soft truncate">
             {email}
           </p>
+          <p className="mt-1 px-3 text-xs text-ink-soft">{VERSION}</p>
         </div>
       </Modal>
 
